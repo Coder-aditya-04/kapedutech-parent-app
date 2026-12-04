@@ -31,6 +31,12 @@ type StudentProfile = {
   batch: string;
   center: string;
   parent: { name: string; phone: string; email: string | null } | null;
+  details?: {
+    course: string | null; dob: string | null; gender: string | null;
+    fatherName: string | null; motherName: string | null;
+    studentPhone: string | null; address: string | null;
+    fromErp: boolean; erpSyncedAt: string | null;
+  };
   attendancePct: number;
   presentDays: number;
   totalWorkingDays: number;
@@ -600,6 +606,33 @@ export default function StudentProfilePage() {
             </div>
           )}
         </motion.div>
+
+        {/* ── DETAILS (from the ERP admission) ─────────────────────────────── */}
+        {profile.details && (() => {
+          const d = profile.details;
+          const rows = [
+            ["Course", d.course], ["Date of birth", d.dob], ["Gender", d.gender],
+            ["Father", d.fatherName], ["Mother", d.motherName],
+            ["Student phone", d.studentPhone], ["Address", d.address],
+          ].filter(([, v]) => v) as [string, string][];
+          if (rows.length === 0 && !d.fromErp) return null;
+          return (
+            <motion.div variants={fadeUp} style={{ background: "var(--admin-card-bg)", borderRadius: 18, border: "1px solid var(--admin-card-border)", padding: "16px 22px", marginBottom: 16 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+                <p style={{ margin: 0, fontSize: 14, fontWeight: 700, color: "var(--admin-text)" }}>Student details</p>
+                {d.fromErp && <span style={{ fontSize: 11, fontWeight: 600, color: "var(--admin-accent)", background: "var(--admin-accent-soft)", borderRadius: 100, padding: "2px 8px" }}>From ERP admission</span>}
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: "8px 20px" }}>
+                {rows.map(([k, v]) => (
+                  <div key={k}>
+                    <div style={{ fontSize: 11, color: "var(--admin-text-faint)" }}>{k}</div>
+                    <div style={{ fontSize: 13, color: "var(--admin-text)", fontWeight: 500 }}>{v}</div>
+                  </div>
+                ))}
+              </div>
+            </motion.div>
+          );
+        })()}
 
         {/* ── CHARTS ───────────────────────────────────────────────────────── */}
         {profile.results.length > 0 && (

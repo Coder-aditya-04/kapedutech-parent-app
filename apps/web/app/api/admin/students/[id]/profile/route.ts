@@ -54,6 +54,12 @@ export async function GET(
       batch: student.batch,
       center: student.center,
       parent: student.parent,
+      details: {
+        course: student.course, dob: student.dob, gender: student.gender,
+        fatherName: student.fatherName, motherName: student.motherName,
+        studentPhone: student.studentPhone, address: student.address,
+        fromErp: !!student.erpAdmissionId, erpSyncedAt: student.erpSyncedAt,
+      },
       attendancePct,
       presentDays,
       totalWorkingDays,

@@ -12,7 +12,7 @@ export function erpConfigured(): boolean {
   return !!process.env["ERP_FIREBASE_SERVICE_ACCOUNT"];
 }
 
-function erpDb(): admin.firestore.Firestore {
+export function erpDb(): admin.firestore.Firestore {
   const existing = admin.apps.find(a => a?.name === APP_NAME);
   const app =
     existing ??
