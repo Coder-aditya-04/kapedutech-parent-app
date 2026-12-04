@@ -280,17 +280,54 @@ export type FeeAccount = {
   payments: FeePayment[];
 };
 
+/** Paid in the app, not yet confirmed by the centre's accounts. */
+export type PendingFeePayment = { id: string; admissionId: string; amount: number; paidAt: string | null };
+
 /** available:false means the ERP couldn't be read: show "unavailable", never ₹0. */
 export async function getStudentFees(
   studentId: string,
   token: string
-): Promise<{ available: boolean; accounts: FeeAccount[] }> {
+): Promise<{ available: boolean; accounts: FeeAccount[]; pending: PendingFeePayment[]; canPay: boolean }> {
   try {
     const res = await authFetch(`${FEES_URL}/student/${studentId}`, token);
-    if (!res.ok) return { available: false, accounts: [] };
+    if (!res.ok) return { available: false, accounts: [], pending: [], canPay: false };
     const data = await res.json();
-    return { available: !!data.available, accounts: Array.isArray(data.accounts) ? data.accounts : [] };
+    return {
+      available: !!data.available,
+      accounts: Array.isArray(data.accounts) ? data.accounts : [],
+      pending: Array.isArray(data.pending) ? data.pending : [],
+      canPay: !!data.canPay,
+    };
   } catch {
-    return { available: false, accounts: [] };
+    return { available: false, accounts: [], pending: [], canPay: false };
+  }
+}
+
+/** Starts a Razorpay payment; returns the page to open, or throws with a message to show. */
+export async function startFeePayment(
+  studentId: string,
+  accountId: string,
+  amount: number,
+  token: string
+): Promise<{ paymentId: string; url: string; amount: number }> {
+  const res = await fetch(`${FEES_URL}/student/${studentId}/pay`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ accountId, amount }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.message ?? "Could not start the payment. Please try again.");
+  return data;
+}
+
+export type FeePaymentStatus = "CREATED" | "PAID" | "EXPIRED" | "CANCELLED";
+
+export async function checkFeePayment(paymentId: string, token: string): Promise<FeePaymentStatus | null> {
+  try {
+    const res = await authFetch(`${FEES_URL}/payment/${paymentId}`, token);
+    if (!res.ok) return null;
+    return ((await res.json()).status ?? null) as FeePaymentStatus | null;
+  } catch {
+    return null;
   }
 }

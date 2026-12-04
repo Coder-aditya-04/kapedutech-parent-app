@@ -116,3 +116,26 @@ model FeeReminder {
 
   @@unique([rollNumber, dueDate, kind])
 }
+
+// A fee payment a parent starts in the app (Razorpay Payment Link on the KAP
+// Edutech account). When Razorpay says it is paid, it is handed to the ERP as
+// online_payments/{razorpayPaymentId} for Accounts to approve; the ERP stays
+// the owner of the fee ledger.
+model OnlinePayment {
+  id                String    @id @default(cuid())
+  studentId         String
+  parentId          String
+  admissionId       String
+  rollNumber        String
+  amountPaise       Int
+  status            String    @default("CREATED") // CREATED | PAID | EXPIRED | CANCELLED
+  razorpayLinkId    String?   @unique
+  razorpayPaymentId String?   @unique
+  shortUrl          String?
+  method            String?
+  createdAt         DateTime  @default(now())
+  paidAt            DateTime?
+  erpRecordedAt     DateTime?
+
+  @@index([studentId, status])
+}
