@@ -63,7 +63,7 @@ function toIsoDay(v: unknown): string | null {
 const num = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
 // Only the money fields leave the ERP: no proof images, staff names, phones or notes.
-function toAccount(id: string, d: Raw): FeeAccount {
+export function toAccount(id: string, d: Raw): FeeAccount {
   const totalFee = num(d["amount"]);
   const paid = num(d["totalPaid"]);
   const payments = Array.isArray(d["payments"]) ? (d["payments"] as Raw[]) : [];
@@ -87,7 +87,7 @@ function toAccount(id: string, d: Raw): FeeAccount {
   };
 }
 
-const HIDDEN_STATUSES = new Set(["REJECTED", "CANCELLED", "DELETED"]);
+export const HIDDEN_STATUSES = new Set(["REJECTED", "CANCELLED", "DELETED"]);
 
 /**
  * The child's fee account(s). Matched by roll number first (the parent app's

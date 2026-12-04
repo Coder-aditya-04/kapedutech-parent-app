@@ -105,3 +105,14 @@ enum AttendanceType {
   PUNCH_IN
   PUNCH_OUT
 }
+
+// One row per fee reminder sent, so the daily run never repeats one.
+model FeeReminder {
+  id         String   @id @default(cuid())
+  rollNumber String
+  dueDate    String
+  kind       String
+  sentAt     DateTime @default(now())
+
+  @@unique([rollNumber, dueDate, kind])
+}
