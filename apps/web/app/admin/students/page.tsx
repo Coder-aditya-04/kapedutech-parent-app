@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, useCallback } from "react";
 import { usePolling } from "@/lib/usePolling";
+import ErpSyncBar from "../ErpSyncBar";
 
 type Student = { id: string; name: string; enrollmentNo: string; batch: string; center: string; parent: { phone: string; name: string; email?: string | null } };
 type Batch = { id: string; name: string };
@@ -324,6 +325,8 @@ export default function StudentsPage() {
           </button>
         </div>
       </div>
+
+      <ErpSyncBar onSynced={pollStudents} />
 
       {/* Center filter + Search */}
       <div style={{ display: "flex", gap: 10, marginBottom: 16, flexWrap: "wrap", alignItems: "center" }}>

@@ -3,6 +3,14 @@
     {
       "path": "/api/cron/attendance-reminder",
       "schedule": "30 4 * * 1-6"
+    },
+    {
+      "path": "/api/cron/erp-sync",
+      "schedule": "0 1 * * *"
+    },
+    {
+      "path": "/api/cron/fee-reminders",
+      "schedule": "0 5 * * *"
     }
   ]
 }

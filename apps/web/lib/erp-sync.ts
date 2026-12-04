@@ -1,0 +1,303 @@
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { erpConfigured, erpDb } from "@/lib/erp";
+
+// ERP -> KAP Connect student sync.
+//
+// The Unacademy Nashik ERP owns admissions. When Accounts finalises one, the
+// admission becomes ACTIVE and gets its roll number (later COMPLETED once fully
+// paid). This copies those students into KAP Connect so the admin portal has
+// them with their details, their QR code is ready for the ID card, and the
+// punch-in/punch-out scan knows them.
+//
+// Rules:
+//  - The roll number is the KAP Connect enrollment number (the join key).
+//  - Only College Road (111) and Nashik Road (110). Prayas (112) is not on
+//    KAP Connect.
+//  - A student already in KAP Connect keeps its id and qrCode, so ID cards
+//    that are already printed keep working. Its parent is not changed either,
+//    so a parent's login never moves to another account.
+//  - Nothing is ever deleted here; a refunded or dropped admission is left as
+//    it is in KAP Connect.
+//  - The ERP is only read.
+
+export const SYNCED_STATUSES = ["ACTIVE", "COMPLETED"] as const;
+
+type Raw = Record<string, unknown>;
+
+export type ErpStudent = {
+  admissionId: string;
+  enrollmentNo: string;
+  name: string;
+  batch: string;
+  center: "College Road" | "Nashik Road";
+  parentPhone: string;
+  parentName: string;
+  fatherName: string | null;
+  motherName: string | null;
+  studentPhone: string | null;
+  dob: string | null;
+  gender: string | null;
+  address: string | null;
+  course: string | null;
+};
+
+export type Skip = { admissionId: string; enrollmentNo?: string; name?: string; reason: string };
+
+const text = (v: unknown): string => (typeof v === "string" ? v.trim() : typeof v === "number" ? String(v) : "");
+const orNull = (v: unknown): string | null => text(v) || null;
+
+/** Last 10 digits of an Indian mobile number, or "" if it is not one. */
+export function phone10(v: unknown): string {
+  const d = text(v).replace(/\D/g, "");
+  const last = d.length > 10 ? d.slice(-10) : d;
+  return /^[6-9]\d{9}$/.test(last) ? last : "";
+}
+
+/** KAP Connect centre for an admission, or null for Prayas / unknown. */
+export function centerFor(roll: string, centerId: unknown): ErpStudent["center"] | null {
+  if (/^\d{9}$/.test(roll)) {
+    if (roll.startsWith("111")) return "College Road";
+    if (roll.startsWith("110")) return "Nashik Road";
+    if (roll.startsWith("112")) return null;
+  }
+  // Older roll numbers do not carry the centre, so use the admission's centre.
+  const c = text(centerId).toUpperCase();
+  if (c === "UN_NASHIK_RD") return "Nashik Road";
+  if (c === "PRAYAS") return null;
+  if (c === "UN_COLLEGE" || c === "") return "College Road";
+  return null;
+}
+
+function dateText(v: unknown): string | null {
+  if (!v) return null;
+  if (typeof v === "string") return v.trim() || null;
+  if (typeof v === "object" && v && "seconds" in v) {
+    return new Date(Number((v as { seconds: number }).seconds) * 1000).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  }
+  return null;
+}
+
+/** Turns one ERP admission into a KAP Connect student, or says why not. */
+export function fromAdmission(admissionId: string, d: Raw): ErpStudent | Skip {
+  const enrollmentNo = text(d["rollNumber"]);
+  const name = text(d["studentName"]);
+  const base = { admissionId, enrollmentNo, name };
+  const status = text(d["status"]).toUpperCase();
+  if (!(SYNCED_STATUSES as readonly string[]).includes(status)) return { ...base, reason: `status ${status || "missing"}` };
+  if (!enrollmentNo) return { ...base, reason: "no roll number yet" };
+  if (!name) return { ...base, reason: "no student name" };
+
+  const center = centerFor(enrollmentNo, d["centerId"]);
+  if (!center) return { ...base, reason: "not a College Road or Nashik Road student" };
+
+  const studentPhone = phone10(d["phone"]);
+  const parentPhone = phone10(d["parentPhone"]) || phone10(d["fatherPhone"]) || studentPhone;
+  if (!parentPhone) return { ...base, reason: "no valid parent phone" };
+
+  const fatherName = orNull(d["fatherName"]);
+  const motherName = orNull(d["motherName"]);
+  const address = [text(d["address"]), text(d["city"]), text(d["pincode"])].filter(Boolean).join(", ") || null;
+
+  return {
+    admissionId,
+    enrollmentNo,
+    name,
+    batch: text(d["batchAssigned"]) || text(d["batchName"]),
+    center,
+    parentPhone,
+    parentName: fatherName || motherName || "Parent",
+    fatherName,
+    motherName,
+    studentPhone: studentPhone || null,
+    dob: dateText(d["dob"]),
+    gender: orNull(d["gender"]),
+    address,
+    course: orNull(d["program"]),
+  };
+}
+
+export const isSkip = (x: ErpStudent | Skip): x is Skip => "reason" in x;
+
+export type SyncResult = {
+  runId: string | null;
+  created: number;
+  updated: number;
+  unchanged: number;
+  skipped: number;
+  problems: Skip[];
+  /** Admissions passed over on purpose (not yet finalised, Prayas, ...). Not problems. */
+  ignored: number;
+};
+
+// Fields the ERP owns on an existing KAP Connect student.
+const OWNED = ["name", "center", "fatherName", "motherName", "studentPhone", "dob", "gender", "address", "course"] as const;
+
+type Existing = {
+  id: string;
+  enrollmentNo: string;
+  batch: string;
+  erpAdmissionId: string | null;
+} & Record<(typeof OWNED)[number], string | null>;
+
+/** What to change on an existing student; empty if nothing. */
+export function diffStudent(cur: Existing, erp: ErpStudent, batchName: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const k of OWNED) {
+    const v = erp[k];
+    // Never blank out a value an admin typed in KAP Connect.
+    if (v && v !== cur[k]) out[k] = v;
+  }
+  if (batchName && batchName !== cur.batch) out["batch"] = batchName;
+  if (cur.erpAdmissionId !== erp.admissionId) out["erpAdmissionId"] = erp.admissionId;
+  return out;
+}
+
+const OWN_SKIP_REASONS = new Set(["no roll number yet", "not a College Road or Nashik Road student"]);
+
+/**
+ * Reads the finalised admissions from the ERP and creates or updates the
+ * matching KAP Connect students. Safe to run any number of times.
+ * `admissions` lets tests and scripts pass documents in instead of reading
+ * Firestore.
+ */
+export async function runErpSync(
+  trigger: string,
+  admissions?: { id: string; data: Raw }[]
+): Promise<SyncResult> {
+  if (!admissions) {
+    if (!erpConfigured()) throw new Error("ERP_FIREBASE_SERVICE_ACCOUNT is not set");
+    const snap = await erpDb().collection("admissions").where("status", "in", [...SYNCED_STATUSES]).get();
+    admissions = snap.docs.map(d => ({ id: d.id, data: d.data() }));
+  }
+
+  const run = await prisma.erpSyncRun.create({ data: { trigger } });
+  const res: SyncResult = { runId: run.id, created: 0, updated: 0, unchanged: 0, skipped: 0, problems: [], ignored: 0 };
+
+  // Map, and refuse a roll number that two ERP admissions both claim.
+  const byRoll = new Map<string, ErpStudent>();
+  const clash = new Set<string>();
+  for (const a of admissions) {
+    const s = fromAdmission(a.id, a.data);
+    if (isSkip(s)) {
+      if (OWN_SKIP_REASONS.has(s.reason) || s.reason.startsWith("status ")) res.ignored++;
+      else { res.skipped++; res.problems.push(s); }
+      continue;
+    }
+    if (byRoll.has(s.enrollmentNo)) clash.add(s.enrollmentNo);
+    byRoll.set(s.enrollmentNo, s);
+  }
+  for (const roll of clash) {
+    const s = byRoll.get(roll)!;
+    byRoll.delete(roll);
+    res.skipped++;
+    res.problems.push({ admissionId: s.admissionId, enrollmentNo: roll, name: s.name, reason: "roll number used by two ERP admissions" });
+  }
+
+  const rolls = [...byRoll.keys()];
+  const [existingRows, batches] = await Promise.all([
+    prisma.student.findMany({
+      where: { enrollmentNo: { in: rolls } },
+      select: { id: true, enrollmentNo: true, batch: true, erpAdmissionId: true, name: true, center: true, fatherName: true, motherName: true, studentPhone: true, dob: true, gender: true, address: true, course: true },
+    }),
+    prisma.batch.findMany({ select: { name: true, center: true } }),
+  ]);
+
+  const existing = new Map<string, Existing[]>();
+  for (const e of existingRows) existing.set(e.enrollmentNo, [...(existing.get(e.enrollmentNo) ?? []), e as Existing]);
+
+  // Batch names: reuse KAP Connect's spelling when only the case differs, so a
+  // student is not dropped from a batch over "JEE A" vs "Jee A".
+  const batchKey = (name: string, center: string) => `${center}|${name.trim().toLowerCase()}`;
+  const knownBatch = new Map(batches.map(b => [batchKey(b.name, b.center), b.name]));
+  async function batchName(name: string, center: string): Promise<string> {
+    if (!name) return "";
+    const key = batchKey(name, center);
+    const found = knownBatch.get(key);
+    if (found) return found;
+    await prisma.batch.upsert({ where: { name_center: { name, center } }, create: { name, center }, update: {} });
+    knownBatch.set(key, name);
+    return name;
+  }
+
+  for (const s of byRoll.values()) {
+    try {
+      const matches = existing.get(s.enrollmentNo) ?? [];
+      if (matches.length > 1) {
+        res.skipped++;
+        res.problems.push({ admissionId: s.admissionId, enrollmentNo: s.enrollmentNo, name: s.name, reason: "KAP Connect has two students with this enrollment no" });
+        continue;
+      }
+      const batch = await batchName(s.batch, s.center);
+      const details = {
+        fatherName: s.fatherName, motherName: s.motherName, studentPhone: s.studentPhone,
+        dob: s.dob, gender: s.gender, address: s.address, course: s.course,
+      };
+
+      if (matches.length === 1) {
+        const change = diffStudent(matches[0]!, s, batch);
+        if (Object.keys(change).length === 0) { res.unchanged++; continue; }
+        await prisma.student.update({ where: { id: matches[0]!.id }, data: { ...change, erpSyncedAt: new Date() } });
+        res.updated++;
+        continue;
+      }
+
+      // New student: find the family by phone (siblings share one parent
+      // login), else create the parent.
+      const phones = [s.parentPhone, `+91${s.parentPhone}`, `91${s.parentPhone}`];
+      const parent =
+        (await prisma.parent.findFirst({ where: { phone: { in: phones } } })) ??
+        (await prisma.parent.create({ data: { name: s.parentName, phone: s.parentPhone } }));
+
+      await prisma.$transaction(async tx => {
+        const created = await tx.student.create({
+          data: {
+            userId: s.enrollmentNo,
+            enrollmentNo: s.enrollmentNo,
+            name: s.name,
+            batch,
+            center: s.center,
+            qrCode: `pending-${s.admissionId}`,
+            parentId: parent.id,
+            erpAdmissionId: s.admissionId,
+            erpSyncedAt: new Date(),
+            ...details,
+          },
+        });
+        // Same QR format as a student added by hand: "<id>:<enrollmentNo>".
+        await tx.student.update({
+          where: { id: created.id },
+          data: { qrCode: `${created.id}:${s.enrollmentNo}`, qrCodeGenerated: true },
+        });
+      });
+      res.created++;
+    } catch (e) {
+      res.skipped++;
+      const reason =
+        e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002"
+          ? "already linked to another KAP Connect student"
+          : `error: ${e instanceof Error ? e.message : String(e)}`;
+      res.problems.push({ admissionId: s.admissionId, enrollmentNo: s.enrollmentNo, name: s.name, reason });
+    }
+  }
+
+  await prisma.erpSyncRun.update({
+    where: { id: run.id },
+    data: {
+      finishedAt: new Date(),
+      created: res.created,
+      updated: res.updated,
+      unchanged: res.unchanged,
+      skipped: res.skipped,
+      problems: res.problems.slice(0, 200) as unknown as Prisma.InputJsonValue,
+    },
+  });
+  return res;
+}
+
+/** Runs the sync unless one finished less than `minutes` ago (for page-open syncs). */
+export async function syncIfStale(trigger: string, minutes: number): Promise<SyncResult | null> {
+  const last = await prisma.erpSyncRun.findFirst({ orderBy: { startedAt: "desc" } });
+  if (last && Date.now() - last.startedAt.getTime() < minutes * 60_000) return null;
+  return runErpSync(trigger);
+}
