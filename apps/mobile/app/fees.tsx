@@ -52,7 +52,7 @@ function AccountCard({ a, today, showProgram, pending, onPay }: {
   const settled = a.balance <= 0;
   const overdue = !settled && !!a.nextDueDate && a.nextDueDate < today;
   const paidPct = a.totalFee > 0 ? Math.min(100, Math.max(0, (a.paid / a.totalFee) * 100)) : 0;
-  const tone = settled ? GOOD : overdue ? BAD : ACCENT;
+  const tone = a.refunded ? t.text3 : settled ? GOOD : overdue ? BAD : ACCENT;
 
   return (
     <View style={{ backgroundColor: t.card, borderRadius: 18, borderWidth: 1, borderColor: overdue ? `${BAD}55` : t.cardBorder, marginBottom: 14, overflow: "hidden" }}>
@@ -68,8 +68,8 @@ function AccountCard({ a, today, showProgram, pending, onPay }: {
         <Text style={{ fontSize: 10, fontWeight: "700", color: t.text3, letterSpacing: 0.8, textTransform: "uppercase" }}>
           {settled ? "Fees" : "Balance due"}
         </Text>
-        <Text style={{ fontSize: 32, fontWeight: "800", color: settled ? GOOD : t.text, letterSpacing: -1, marginTop: 2, fontVariant: ["tabular-nums"] }}>
-          {settled ? "Fully paid" : rupees(a.balance)}
+        <Text style={{ fontSize: 32, fontWeight: "800", color: a.refunded ? t.text2 : settled ? GOOD : t.text, letterSpacing: -1, marginTop: 2, fontVariant: ["tabular-nums"] }}>
+          {a.refunded ? "Refunded" : settled ? "Fully paid" : rupees(a.balance)}
         </Text>
 
         {!settled && a.nextDueDate ? (
@@ -94,6 +94,30 @@ function AccountCard({ a, today, showProgram, pending, onPay }: {
             <Text style={{ fontSize: 15, fontWeight: "700", color: GOOD, marginTop: 2, fontVariant: ["tabular-nums"] }}>{rupees(a.paid)}</Text>
           </View>
         </View>
+
+        {a.instalments && a.instalments.length > 1 ? (
+          <View style={{ marginTop: 14 }}>
+            <Text style={{ fontSize: 11, fontWeight: "700", color: t.text3, letterSpacing: 0.8, marginBottom: 4 }}>INSTALMENTS</Text>
+            {a.instalments.map(x => {
+              const late = !x.paid && !!x.dueDate && x.dueDate < today;
+              return (
+                <View key={x.n} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 7 }}>
+                  <MaterialCommunityIcons
+                    name={x.paid ? "check-circle" : late ? "alert-circle-outline" : "circle-outline"}
+                    size={18}
+                    color={x.paid ? GOOD : late ? BAD : t.text3}
+                  />
+                  <Text style={{ flex: 1, fontSize: 13, color: t.text, fontWeight: "600" }}>
+                    Part {x.n}{x.dueDate ? ` · ${fmtDay(x.dueDate)}` : ""}
+                  </Text>
+                  <Text style={{ fontSize: 13, fontWeight: "700", color: x.paid ? GOOD : late ? BAD : t.text, fontVariant: ["tabular-nums"] }}>
+                    {x.paid ? "Paid" : rupees(x.amount)}
+                  </Text>
+                </View>
+              );
+            })}
+          </View>
+        ) : null}
 
         {!settled && onPay ? (
           <TouchableOpacity

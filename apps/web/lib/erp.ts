@@ -29,6 +29,31 @@ export function erpDb(): admin.firestore.Firestore {
 
 export type FeePayment = { amount: number; mode: string | null; date: string | null; type: string | null };
 
+// Course names: newer admissions save the fee-structure key ("JEE_2Y") as
+// program; its readable name lives in fee_structures/{key}.name.
+let courseCache: { at: number; names: Map<string, string> } | null = null;
+
+export async function courseNames(): Promise<Map<string, string>> {
+  if (courseCache && Date.now() - courseCache.at < 10 * 60_000) return courseCache.names;
+  const snap = await erpDb().collection("fee_structures").get();
+  const names = new Map<string, string>();
+  for (const d of snap.docs) {
+    const n = d.get("name");
+    if (typeof n === "string" && n.trim()) names.set(d.id, n.trim());
+  }
+  courseCache = { at: Date.now(), names };
+  return names;
+}
+
+/** Readable course name for an admission's program value. */
+export function courseName(program: unknown, names: Map<string, string>): string | null {
+  const p = typeof program === "string" ? program.trim() : "";
+  if (!p) return null;
+  return names.get(p) ?? (/^[A-Z0-9_]+$/.test(p) ? p.replace(/_/g, " ") : p);
+}
+
+export type FeeInstalment = { n: number; amount: number; dueDate: string | null; paid: boolean };
+
 export type FeeAccount = {
   id: string;
   program: string | null;
@@ -38,6 +63,10 @@ export type FeeAccount = {
   paid: number;
   balance: number;
   nextDueDate: string | null; // YYYY-MM-DD
+  /** Money was refunded (full or part): nothing more is due. */
+  refunded: boolean;
+  /** The instalment plan from the admission form (empty for older admissions). */
+  instalments: FeeInstalment[];
   payments: FeePayment[];
 };
 
@@ -63,10 +92,28 @@ function toIsoDay(v: unknown): string | null {
 const num = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
 // Only the money fields leave the ERP: no proof images, staff names, phones or notes.
+// Same rule as the ERP's Recovery desk (utils/recovery.js): a part counts as
+// paid once totalPaid reaches the running total, within ₹100.
+export function instalmentPlan(d: Raw): FeeInstalment[] {
+  const plan = Array.isArray(d["installments"]) ? (d["installments"] as Raw[]) : [];
+  const paid = num(d["totalPaid"]);
+  let upTo = 0;
+  return plan.map((p, i) => {
+    const amount = num(p["amount"]);
+    upTo += amount;
+    return { n: num(p["n"]) || i + 1, amount, dueDate: toIsoDay(p["dueDate"] ?? p["date"]), paid: paid >= upTo - 100 };
+  });
+}
+
 export function toAccount(id: string, d: Raw): FeeAccount {
   const totalFee = num(d["amount"]);
   const paid = num(d["totalPaid"]);
   const payments = Array.isArray(d["payments"]) ? (d["payments"] as Raw[]) : [];
+  const instalments = instalmentPlan(d);
+  const refunded = String(d["status"] ?? "").toUpperCase() === "REFUNDED" || num(d["refundAmount"]) > 0;
+  // Next due: a date Accounts / Recovery set by hand wins, else the first
+  // unpaid part of the plan (as in the ERP).
+  const nextDueDate = refunded ? null : toIsoDay(d["nextPaymentDate"]) ?? instalments.find(x => !x.paid)?.dueDate ?? null;
   return {
     id,
     program: (d["program"] as string) ?? null,
@@ -74,8 +121,10 @@ export function toAccount(id: string, d: Raw): FeeAccount {
     status: (d["status"] as string) ?? null,
     totalFee,
     paid,
-    balance: Math.max(0, totalFee - paid),
-    nextDueDate: toIsoDay(d["nextPaymentDate"]),
+    balance: refunded ? 0 : Math.max(0, totalFee - paid),
+    nextDueDate,
+    refunded,
+    instalments: refunded ? [] : instalments,
     payments: payments
       .map(p => ({
         amount: num(p["amount"]),
@@ -114,7 +163,9 @@ export async function fetchFees(
     const siblings = new Set(siblingRolls.filter(Boolean));
     docs = [...seen.values()].filter(d => !siblings.has(String(d.get("rollNumber") ?? "")));
   }
+  const names = await courseNames().catch(() => new Map<string, string>());
   return docs
     .map(d => toAccount(d.id, d.data()))
+    .map(a => ({ ...a, program: courseName(a.program, names) }))
     .filter(a => !HIDDEN_STATUSES.has(String(a.status ?? "").toUpperCase()));
 }

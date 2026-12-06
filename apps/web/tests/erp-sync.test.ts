@@ -113,3 +113,16 @@ describe("diffStudent", () => {
     expect(diffStudent(cur, erp, "")).toEqual({});
   });
 });
+
+describe("course names", () => {
+  it("uses the fee structure's name for a key, and tidies an unknown key", async () => {
+    const { courseName } = await import("@/lib/erp");
+    const names = new Map([["JEE_2Y", "JEE 2 Year"]]);
+    expect(courseName("JEE_2Y", names)).toBe("JEE 2 Year");
+    expect(courseName("NEET_1Y", names)).toBe("NEET 1Y");
+    expect(courseName("JEE 2-Year", names)).toBe("JEE 2-Year");
+    expect(courseName("", names)).toBeNull();
+    const s = fromAdmission("A", adm({ program: "JEE_2Y" }), names);
+    expect(!isSkip(s) && s.course).toBe("JEE 2 Year");
+  });
+});

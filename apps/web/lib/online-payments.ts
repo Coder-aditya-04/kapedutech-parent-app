@@ -40,6 +40,7 @@ export async function studentFeeAccounts(studentId: string) {
 export function checkAmount(account: Pick<FeeAccount, "balance">, rupees: unknown): number {
   const n = Number(rupees);
   if (!Number.isFinite(n) || !Number.isInteger(n)) throw new PayError("Enter the amount in whole rupees.");
+  if (account.balance <= 0) throw new PayError("Nothing is due on this account.");
   if (n < 1) throw new PayError("Enter an amount of at least ₹1.");
   if (n > account.balance) throw new PayError(`The balance is ₹${account.balance.toLocaleString("en-IN")}. Enter that or less.`);
   return n * 100;

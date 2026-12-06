@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { erpConfigured, erpDb } from "@/lib/erp";
+import { courseName, courseNames, erpConfigured, erpDb } from "@/lib/erp";
 
 // ERP -> KAP Connect student sync.
 //
@@ -79,7 +79,7 @@ function dateText(v: unknown): string | null {
 }
 
 /** Turns one ERP admission into a KAP Connect student, or says why not. */
-export function fromAdmission(admissionId: string, d: Raw): ErpStudent | Skip {
+export function fromAdmission(admissionId: string, d: Raw, names: Map<string, string> = new Map()): ErpStudent | Skip {
   const enrollmentNo = text(d["rollNumber"]);
   const name = text(d["studentName"]);
   const base = { admissionId, enrollmentNo, name };
@@ -113,7 +113,7 @@ export function fromAdmission(admissionId: string, d: Raw): ErpStudent | Skip {
     dob: dateText(d["dob"]),
     gender: orNull(d["gender"]),
     address,
-    course: orNull(d["program"]),
+    course: courseName(d["program"], names),
   };
 }
 
@@ -165,10 +165,12 @@ export async function runErpSync(
   trigger: string,
   admissions?: { id: string; data: Raw }[]
 ): Promise<SyncResult> {
+  let names = new Map<string, string>();
   if (!admissions) {
     if (!erpConfigured()) throw new Error("ERP_FIREBASE_SERVICE_ACCOUNT is not set");
-    const snap = await erpDb().collection("admissions").where("status", "in", [...SYNCED_STATUSES]).get();
+    const snap = await erpDb().collection("admissions").where("status", "in", [...SYNCED_STATUSES, "REFUNDED"]).get();
     admissions = snap.docs.map(d => ({ id: d.id, data: d.data() }));
+    names = await courseNames().catch(() => names);
   }
 
   const run = await prisma.erpSyncRun.create({ data: { trigger } });
@@ -178,7 +180,7 @@ export async function runErpSync(
   const byRoll = new Map<string, ErpStudent>();
   const clash = new Set<string>();
   for (const a of admissions) {
-    const s = fromAdmission(a.id, a.data);
+    const s = fromAdmission(a.id, a.data, names);
     if (isSkip(s)) {
       if (OWN_SKIP_REASONS.has(s.reason) || s.reason.startsWith("status ")) res.ignored++;
       else { res.skipped++; res.problems.push(s); }
@@ -192,6 +194,14 @@ export async function runErpSync(
     byRoll.delete(roll);
     res.skipped++;
     res.problems.push({ admissionId: s.admissionId, enrollmentNo: roll, name: s.name, reason: "roll number used by two ERP admissions" });
+  }
+
+  // A fully refunded student usually left: flag the KAP Connect record so an
+  // admin can remove it. Never delete automatically (attendance history).
+  const refundedIds = admissions.filter(a => text(a.data["status"]).toUpperCase() === "REFUNDED").map(a => a.id);
+  if (refundedIds.length) {
+    const left = await prisma.student.findMany({ where: { erpAdmissionId: { in: refundedIds } }, select: { erpAdmissionId: true, enrollmentNo: true, name: true } });
+    for (const l of left) res.problems.push({ admissionId: l.erpAdmissionId!, enrollmentNo: l.enrollmentNo, name: l.name, reason: "fees refunded in the ERP: remove from KAP Connect if the student left" });
   }
 
   const rolls = [...byRoll.keys()];

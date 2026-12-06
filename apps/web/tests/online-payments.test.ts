@@ -33,6 +33,7 @@ describe("checkAmount", () => {
     expect(() => checkAmount({ balance: 50000 }, 0)).toThrow(PayError);
     expect(() => checkAmount({ balance: 50000 }, 10.5)).toThrow(PayError);
     expect(() => checkAmount({ balance: 50000 }, "abc")).toThrow(PayError);
+    expect(() => checkAmount({ balance: 0 }, 100)).toThrow("Nothing is due on this account.");
   });
 });
 

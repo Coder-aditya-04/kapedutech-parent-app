@@ -277,6 +277,10 @@ export type FeeAccount = {
   paid: number;
   balance: number;
   nextDueDate: string | null;
+  /** Fees were refunded: nothing more is due. */
+  refunded?: boolean;
+  /** Instalment plan from the admission form; empty for older admissions. */
+  instalments?: { n: number; amount: number; dueDate: string | null; paid: boolean }[];
   payments: FeePayment[];
 };
 
