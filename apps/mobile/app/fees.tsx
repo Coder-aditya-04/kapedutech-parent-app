@@ -49,7 +49,7 @@ function AccountCard({ a, today, showProgram }: { a: FeeAccount; today: string; 
   const settled = a.balance <= 0;
   const overdue = !settled && !!a.nextDueDate && a.nextDueDate < today;
   const paidPct = a.totalFee > 0 ? Math.min(100, Math.max(0, (a.paid / a.totalFee) * 100)) : 0;
-  const tone = a.refunded ? t.text3 : settled ? GOOD : overdue ? BAD : ACCENT;
+  const tone = a.refunded || a.left ? t.text3 : settled ? GOOD : overdue ? BAD : ACCENT;
 
   return (
     <View style={{ backgroundColor: t.card, borderRadius: 18, borderWidth: 1, borderColor: overdue ? `${BAD}55` : t.cardBorder, marginBottom: 14, overflow: "hidden" }}>
@@ -65,8 +65,8 @@ function AccountCard({ a, today, showProgram }: { a: FeeAccount; today: string; 
         <Text style={{ fontSize: 10, fontWeight: "700", color: t.text3, letterSpacing: 0.8, textTransform: "uppercase" }}>
           {settled ? "Fees" : "Balance due"}
         </Text>
-        <Text style={{ fontSize: 32, fontWeight: "800", color: a.refunded ? t.text2 : settled ? GOOD : t.text, letterSpacing: -1, marginTop: 2, fontVariant: ["tabular-nums"] }}>
-          {a.refunded ? "Refunded" : settled ? "Fully paid" : rupees(a.balance)}
+        <Text style={{ fontSize: 32, fontWeight: "800", color: a.refunded || a.left ? t.text2 : settled ? GOOD : t.text, letterSpacing: -1, marginTop: 2, fontVariant: ["tabular-nums"] }}>
+          {a.left ? "Left the course" : a.refunded ? "Refunded" : settled ? "Fully paid" : rupees(a.balance)}
         </Text>
 
         {!settled && a.nextDueDate ? (

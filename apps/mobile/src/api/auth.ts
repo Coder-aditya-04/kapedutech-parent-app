@@ -279,6 +279,8 @@ export type FeeAccount = {
   nextDueDate: string | null;
   /** Fees were refunded: nothing more is due. */
   refunded?: boolean;
+  /** Marked as left (dropout) in the ERP. */
+  left?: boolean;
   /** Instalment plan from the admission form; empty for older admissions. */
   instalments?: { n: number; amount: number; dueDate: string | null; paid: boolean }[];
   payments: FeePayment[];

@@ -168,7 +168,7 @@ export async function runErpSync(
   let names = new Map<string, string>();
   if (!admissions) {
     if (!erpConfigured()) throw new Error("ERP_FIREBASE_SERVICE_ACCOUNT is not set");
-    const snap = await erpDb().collection("admissions").where("status", "in", [...SYNCED_STATUSES, "REFUNDED"]).get();
+    const snap = await erpDb().collection("admissions").where("status", "in", [...SYNCED_STATUSES, "REFUNDED", "DROPPED"]).get();
     admissions = snap.docs.map(d => ({ id: d.id, data: d.data() }));
     names = await courseNames().catch(() => names);
   }
@@ -198,10 +198,15 @@ export async function runErpSync(
 
   // A fully refunded student usually left: flag the KAP Connect record so an
   // admin can remove it. Never delete automatically (attendance history).
-  const refundedIds = admissions.filter(a => text(a.data["status"]).toUpperCase() === "REFUNDED").map(a => a.id);
-  if (refundedIds.length) {
-    const left = await prisma.student.findMany({ where: { erpAdmissionId: { in: refundedIds } }, select: { erpAdmissionId: true, enrollmentNo: true, name: true } });
-    for (const l of left) res.problems.push({ admissionId: l.erpAdmissionId!, enrollmentNo: l.enrollmentNo, name: l.name, reason: "fees refunded in the ERP: remove from KAP Connect if the student left" });
+  const goneStatus = new Map(admissions.map(a => [a.id, text(a.data["status"]).toUpperCase()]).filter(([, st]) => st === "REFUNDED" || st === "DROPPED"));
+  if (goneStatus.size) {
+    const left = await prisma.student.findMany({ where: { erpAdmissionId: { in: [...goneStatus.keys()] } }, select: { erpAdmissionId: true, enrollmentNo: true, name: true } });
+    for (const l of left) res.problems.push({
+      admissionId: l.erpAdmissionId!, enrollmentNo: l.enrollmentNo, name: l.name,
+      reason: goneStatus.get(l.erpAdmissionId!) === "DROPPED"
+        ? "marked as left (dropout) in the ERP: remove from KAP Connect"
+        : "fees refunded in the ERP: remove from KAP Connect if the student left",
+    });
   }
 
   const rolls = [...byRoll.keys()];

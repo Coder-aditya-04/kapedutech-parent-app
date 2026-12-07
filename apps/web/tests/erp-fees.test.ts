@@ -38,4 +38,8 @@ describe("toAccount with the new admission form's instalment plan", () => {
     expect(a.refunded).toBe(true);
     expect(a.instalments).toEqual([]);
   });
+  it("shows nothing due once the student is marked as left", () => {
+    const a = toAccount("A", { status: "DROPPED", amount: 150000, totalPaid: 30000, installments: plan });
+    expect(a).toMatchObject({ balance: 0, nextDueDate: null, left: true, refunded: false, instalments: [] });
+  });
 });

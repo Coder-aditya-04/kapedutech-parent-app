@@ -65,6 +65,8 @@ export type FeeAccount = {
   nextDueDate: string | null; // YYYY-MM-DD
   /** Money was refunded (full or part): nothing more is due. */
   refunded: boolean;
+  /** Marked as left (dropout) in the ERP: nothing more is due. */
+  left: boolean;
   /** The instalment plan from the admission form (empty for older admissions). */
   instalments: FeeInstalment[];
   payments: FeePayment[];
@@ -110,7 +112,10 @@ export function toAccount(id: string, d: Raw): FeeAccount {
   const paid = num(d["totalPaid"]);
   const payments = Array.isArray(d["payments"]) ? (d["payments"] as Raw[]) : [];
   const instalments = instalmentPlan(d);
-  const refunded = String(d["status"] ?? "").toUpperCase() === "REFUNDED" || num(d["refundAmount"]) > 0;
+  // A refunded or dropped-out (ERP "Mark as left") student owes nothing more:
+  // no balance, no due date, so no reminders.
+  const left = String(d["status"] ?? "").toUpperCase() === "DROPPED";
+  const refunded = left || String(d["status"] ?? "").toUpperCase() === "REFUNDED" || num(d["refundAmount"]) > 0;
   // Next due: a date Accounts / Recovery set by hand wins, else the first
   // unpaid part of the plan (as in the ERP).
   const nextDueDate = refunded ? null : toIsoDay(d["nextPaymentDate"]) ?? instalments.find(x => !x.paid)?.dueDate ?? null;
@@ -123,7 +128,8 @@ export function toAccount(id: string, d: Raw): FeeAccount {
     paid,
     balance: refunded ? 0 : Math.max(0, totalFee - paid),
     nextDueDate,
-    refunded,
+    refunded: refunded && !left,
+    left,
     instalments: refunded ? [] : instalments,
     payments: payments
       .map(p => ({
