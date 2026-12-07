@@ -148,9 +148,7 @@ export function diffStudent(cur: Existing, erp: ErpStudent, batchName: string): 
     // Never blank out a value an admin typed in KAP Connect.
     if (v && v !== cur[k]) out[k] = v;
   }
-  // The batch is KAP Connect's (Aditya, 7 Dec): an existing student keeps the
-  // batch set here; the ERP batch only fills in a student who has none.
-  if (batchName && !cur.batch?.trim()) out["batch"] = batchName;
+  if (batchName && batchName !== cur.batch) out["batch"] = batchName;
   if (cur.erpAdmissionId !== erp.admissionId) out["erpAdmissionId"] = erp.admissionId;
   return out;
 }
@@ -245,8 +243,7 @@ export async function runErpSync(
         res.problems.push({ admissionId: s.admissionId, enrollmentNo: s.enrollmentNo, name: s.name, reason: "KAP Connect has two students with this enrollment no" });
         continue;
       }
-      const needsBatch = matches.length === 0 || !matches[0]!.batch?.trim();
-      const batch = needsBatch ? await batchName(s.batch, s.center) : "";
+      const batch = await batchName(s.batch, s.center);
       const details = {
         fatherName: s.fatherName, motherName: s.motherName, studentPhone: s.studentPhone,
         dob: s.dob, gender: s.gender, address: s.address, course: s.course,
