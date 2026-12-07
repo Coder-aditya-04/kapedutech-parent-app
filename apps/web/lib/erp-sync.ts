@@ -198,7 +198,7 @@ export async function runErpSync(
 
   // A fully refunded student usually left: flag the KAP Connect record so an
   // admin can remove it. Never delete automatically (attendance history).
-  const goneStatus = new Map(admissions.map(a => [a.id, text(a.data["status"]).toUpperCase()]).filter(([, st]) => st === "REFUNDED" || st === "DROPPED"));
+  const goneStatus = new Map<string, string>(admissions.map(a => [a.id, text(a.data["status"]).toUpperCase()] as [string, string]).filter(([, st]) => st === "REFUNDED" || st === "DROPPED"));
   if (goneStatus.size) {
     const left = await prisma.student.findMany({ where: { erpAdmissionId: { in: [...goneStatus.keys()] } }, select: { erpAdmissionId: true, enrollmentNo: true, name: true } });
     for (const l of left) res.problems.push({
