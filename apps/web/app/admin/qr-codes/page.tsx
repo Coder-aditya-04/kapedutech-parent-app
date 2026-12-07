@@ -1,8 +1,10 @@
 "use client";
 import { useEffect, useState, useCallback, useRef } from "react";
 import QRCode from "qrcode";
+import ErpSyncBar from "../ErpSyncBar";
+import { drawIdCard, idCardFileName, type IdCardStudent } from "@/lib/id-card";
 
-type Student = { id: string; name: string; enrollmentNo: string; batch: string; qrCode: string };
+type Student = IdCardStudent;
 
 const BATCH_COLORS = ["#0064E0", "#6441D2", "#059669", "#D97706", "#0891B2", "#DC2626"];
 function batchColor(batchName: string, allBatches: string[]) {
@@ -26,6 +28,14 @@ function QRCard({ student, allBatches }: { student: Student; allBatches: string[
     const a = document.createElement("a");
     a.href = dataUrl;
     a.download = `QR_${student.enrollmentNo}_${student.name.replace(/\s+/g, "_")}.png`;
+    a.click();
+  }
+
+  async function downloadIdCard() {
+    const url = await drawIdCard(student);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = idCardFileName(student);
     a.click();
   }
 
@@ -83,6 +93,15 @@ function QRCard({ student, allBatches }: { student: Student; allBatches: string[
           </svg>
           Download PNG
         </button>
+        <button
+          onClick={downloadIdCard}
+          style={{
+            width: "100%", padding: "9px", border: "none", borderRadius: 10,
+            background: color, color: "#fff", fontSize: 13, fontWeight: 600, cursor: "pointer",
+          }}
+        >
+          Download ID card
+        </button>
       </div>
     </div>
   );
@@ -128,6 +147,16 @@ export default function QRCodesPage() {
     }
   }
 
+  async function downloadAllIdCards() {
+    for (const s of filtered) {
+      const a = document.createElement("a");
+      a.href = await drawIdCard(s);
+      a.download = idCardFileName(s);
+      a.click();
+      await new Promise(r => setTimeout(r, 250));
+    }
+  }
+
   function printAll() { window.print(); }
 
   return (
@@ -160,8 +189,17 @@ export default function QRCodesPage() {
             </svg>
             Download All ({filtered.length})
           </button>
+          <button
+            onClick={downloadAllIdCards}
+            disabled={filtered.length === 0}
+            style={{ padding: "9px 18px", border: "1px solid var(--admin-accent)", borderRadius: 100, background: "var(--admin-accent-soft)", color: "var(--admin-accent)", fontSize: 13, fontWeight: 600, cursor: filtered.length === 0 ? "not-allowed" : "pointer" }}
+          >
+            ID cards ({filtered.length})
+          </button>
         </div>
       </div>
+
+      <ErpSyncBar onSynced={load} />
 
       {/* Filters */}
       <div className="no-print" style={{ display: "flex", gap: 12, marginBottom: 24, alignItems: "center", flexWrap: "wrap" }}>
