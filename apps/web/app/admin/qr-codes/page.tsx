@@ -32,7 +32,7 @@ function QRCard({ student, allBatches }: { student: Student; allBatches: string[
   }
 
   async function downloadIdCard() {
-    const url = await drawIdCard(student);
+    const url = await drawIdCard(student, `/api/admin/students/${student.id}/photo`);
     const a = document.createElement("a");
     a.href = url;
     a.download = idCardFileName(student);
@@ -150,7 +150,7 @@ export default function QRCodesPage() {
   async function downloadAllIdCards() {
     for (const s of filtered) {
       const a = document.createElement("a");
-      a.href = await drawIdCard(s);
+      a.href = await drawIdCard(s, `/api/admin/students/${s.id}/photo`);
       a.download = idCardFileName(s);
       a.click();
       await new Promise(r => setTimeout(r, 250));

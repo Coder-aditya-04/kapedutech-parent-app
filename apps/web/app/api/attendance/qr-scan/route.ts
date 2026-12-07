@@ -17,7 +17,9 @@ export async function POST(request: NextRequest) {
     const today = istDateString();
     let student;
 
-    if (qrCode.includes(":")) {
+    // ERP-printed cards may carry "KAP:<roll>": read that as the roll number.
+    const erpRoll = qrCode.trim().match(/^KAP:(\d{6,12})$/i);
+    if (qrCode.includes(":") && !erpRoll) {
       // QR contains studentId — fetch student and today's records in parallel
       const studentId = qrCode.split(":")[0] as string;
       const [foundStudent, todayRecords] = await Promise.all([
@@ -30,7 +32,7 @@ export async function POST(request: NextRequest) {
       return await markAttendance(foundStudent, todayRecords, today);
     } else {
       // QR contains enrollment number — must find student first
-      let enrollmentNo = qrCode.trim();
+      let enrollmentNo = erpRoll ? erpRoll[1]! : qrCode.trim();
       try {
         const parsed = JSON.parse(qrCode) as Record<string, unknown>;
         if (parsed?.roll_number) enrollmentNo = String(parsed.roll_number).trim();
