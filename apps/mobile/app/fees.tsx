@@ -1,12 +1,11 @@
-import { ScrollView, View, ActivityIndicator, RefreshControl, TouchableOpacity, Modal, TextInput, Alert, KeyboardAvoidingView, Platform } from "react-native";
+import { ScrollView, View, ActivityIndicator, RefreshControl, TouchableOpacity } from "react-native";
 import { Text } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialCommunityIcons, Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
-import { getStudentFees, istToday, startFeePayment, checkFeePayment, type FeeAccount, type PendingFeePayment } from "@/src/api/auth";
+import { getStudentFees, istToday, type FeeAccount } from "@/src/api/auth";
 import { useTheme, ACCENT, GOOD, BAD } from "@/src/theme";
 import { useAuth } from "@/src/context/AuthContext";
 
@@ -45,9 +44,7 @@ function EmptyState({ icon, title, body }: { icon: Icon; title: string; body: st
   );
 }
 
-function AccountCard({ a, today, showProgram, pending, onPay }: {
-  a: FeeAccount; today: string; showProgram: boolean; pending: PendingFeePayment[]; onPay?: (a: FeeAccount) => void;
-}) {
+function AccountCard({ a, today, showProgram }: { a: FeeAccount; today: string; showProgram: boolean }) {
   const t = useTheme();
   const settled = a.balance <= 0;
   const overdue = !settled && !!a.nextDueDate && a.nextDueDate < today;
@@ -119,32 +116,16 @@ function AccountCard({ a, today, showProgram, pending, onPay }: {
           </View>
         ) : null}
 
-        {!settled && onPay ? (
-          <TouchableOpacity
-            onPress={() => onPay(a)}
-            accessibilityRole="button"
-            style={{ marginTop: 16, backgroundColor: ACCENT, borderRadius: 14, paddingVertical: 14, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 }}
-          >
-            <MaterialCommunityIcons name="credit-card-outline" size={18} color="#fff" />
-            <Text style={{ color: "#fff", fontSize: 15, fontWeight: "800" }}>Pay fees</Text>
-          </TouchableOpacity>
+        {!settled ? (
+          <View style={{ marginTop: 14, flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: t.neutralSoft, borderRadius: 12, padding: 10 }}>
+            <MaterialCommunityIcons name="office-building-outline" size={18} color={t.text2} />
+            <Text style={{ flex: 1, fontSize: 12, color: t.text2 }}>Pay at the centre office. Your receipt shows here once Accounts records it.</Text>
+          </View>
         ) : null}
 
         <View style={{ height: 1, backgroundColor: t.divider, marginVertical: 14 }} />
         <Text style={{ fontSize: 11, fontWeight: "700", color: t.text3, letterSpacing: 0.8, marginBottom: 4 }}>PAYMENTS</Text>
-        {pending.map(p => (
-          <View key={p.id} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10 }}>
-            <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: t.accentSoft, alignItems: "center", justifyContent: "center" }}>
-              <MaterialCommunityIcons name="progress-clock" size={17} color={ACCENT} />
-            </View>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={{ fontSize: 13, fontWeight: "600", color: t.text }}>Paid in app</Text>
-              <Text style={{ fontSize: 11, color: t.text3, marginTop: 1 }} numberOfLines={1}>Being confirmed by the centre</Text>
-            </View>
-            <Text style={{ fontSize: 14, fontWeight: "700", color: ACCENT, fontVariant: ["tabular-nums"] }}>{rupees(p.amount)}</Text>
-          </View>
-        ))}
-        {a.payments.length === 0 && pending.length === 0 ? (
+        {a.payments.length === 0 ? (
           <Text style={{ fontSize: 13, color: t.text3, paddingVertical: 8 }}>No payments recorded yet.</Text>
         ) : (
           a.payments.map((p, i) => {
@@ -174,78 +155,6 @@ function AccountCard({ a, today, showProgram, pending, onPay }: {
   );
 }
 
-function PaySheet({ account, onClose, onPay }: {
-  account: FeeAccount | null; onClose: () => void; onPay: (amount: number) => Promise<void>;
-}) {
-  const t = useTheme();
-  const [mode, setMode] = useState<"full" | "other">("full");
-  const [other, setOther] = useState("");
-  const [busy, setBusy] = useState(false);
-  if (!account) return null;
-  const amount = mode === "full" ? account.balance : Number(other.replace(/[^\d]/g, ""));
-  const valid = Number.isInteger(amount) && amount >= 1 && amount <= account.balance;
-
-  const option = (key: "full" | "other", title: string, sub: string) => (
-    <TouchableOpacity
-      onPress={() => setMode(key)}
-      style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: 14, borderWidth: 1.5, borderColor: mode === key ? ACCENT : t.cardBorder, backgroundColor: mode === key ? t.accentSoft : t.card, marginBottom: 10 }}
-    >
-      <MaterialCommunityIcons name={mode === key ? "radiobox-marked" : "radiobox-blank"} size={20} color={mode === key ? ACCENT : t.text3} />
-      <View style={{ flex: 1 }}>
-        <Text style={{ fontSize: 14, fontWeight: "700", color: t.text }}>{title}</Text>
-        <Text style={{ fontSize: 12, color: t.text3, marginTop: 2 }}>{sub}</Text>
-      </View>
-    </TouchableOpacity>
-  );
-
-  return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.45)" }}>
-        <View style={{ backgroundColor: t.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 34 }}>
-          <View style={{ alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: t.cardBorder, marginBottom: 16 }} />
-          <Text style={{ fontSize: 20, fontWeight: "800", color: t.text }}>Pay fees</Text>
-          <Text style={{ fontSize: 13, color: t.text3, marginTop: 4, marginBottom: 16 }}>
-            {account.program ? `${account.program} · ` : ""}Balance {rupees(account.balance)}
-          </Text>
-          {option("full", `Full balance · ${rupees(account.balance)}`, "Clear all remaining fees")}
-          {option("other", "Another amount", "For example, this instalment")}
-          {mode === "other" ? (
-            <TextInput
-              value={other}
-              onChangeText={setOther}
-              keyboardType="number-pad"
-              placeholder="Amount in ₹"
-              placeholderTextColor={t.text3}
-              autoFocus
-              style={{ borderWidth: 1.5, borderColor: t.cardBorder, borderRadius: 12, padding: 14, fontSize: 18, fontWeight: "700", color: t.text, backgroundColor: t.card, marginBottom: 10 }}
-            />
-          ) : null}
-          <TouchableOpacity
-            disabled={!valid || busy}
-            onPress={async () => { setBusy(true); try { await onPay(amount); } finally { setBusy(false); } }}
-            style={{ marginTop: 6, backgroundColor: valid ? ACCENT : t.neutralSoft, borderRadius: 14, paddingVertical: 15, alignItems: "center" }}
-          >
-            {busy ? <ActivityIndicator color="#fff" /> : (
-              <Text style={{ color: valid ? "#fff" : t.text3, fontSize: 16, fontWeight: "800" }}>
-                {valid ? `Pay ${rupees(amount)}` : amount > account.balance ? "More than the balance" : "Enter an amount"}
-              </Text>
-            )}
-          </TouchableOpacity>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, marginTop: 12 }}>
-            <MaterialCommunityIcons name="shield-check-outline" size={14} color={t.text3} />
-            <Text style={{ fontSize: 11, color: t.text3 }}>Secure payment by Razorpay · UPI, cards, net banking</Text>
-          </View>
-          <TouchableOpacity onPress={onClose} style={{ alignItems: "center", paddingTop: 14 }}>
-            <Text style={{ color: t.text2, fontSize: 14, fontWeight: "600" }}>Cancel</Text>
-          </TouchableOpacity>
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
-  );
-}
-
-const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
-
 export default function FeesScreen() {
   const t = useTheme();
   const { activeStudentId } = useAuth();
@@ -254,10 +163,6 @@ export default function FeesScreen() {
   const [studentName, setStudentName] = useState("");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [pending, setPending] = useState<PendingFeePayment[]>([]);
-  const [canPay, setCanPay] = useState(false);
-  const [studentId, setStudentId] = useState<string | null>(null);
-  const [payFor, setPayFor] = useState<FeeAccount | null>(null);
 
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -268,12 +173,9 @@ export default function FeesScreen() {
       const student = (activeStudentId ? p.students?.find(s => s.id === activeStudentId) : null) ?? p.students?.[0];
       if (!student) return;
       setStudentName(student.name);
-      setStudentId(student.id);
       const res = await getStudentFees(student.id, token);
       setAvailable(res.available);
       setAccounts(res.accounts);
-      setPending(res.pending);
-      setCanPay(res.canPay);
     } catch {
       setAvailable(false);
     } finally { setLoading(false); setRefreshing(false); }
@@ -282,32 +184,6 @@ export default function FeesScreen() {
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const today = istToday();
-
-  // Opens Razorpay in the browser; when the parent comes back, asks the server
-  // whether it was paid (a few tries, as the bank can take a moment).
-  async function pay(amount: number) {
-    if (!payFor || !studentId) return;
-    const token = await AsyncStorage.getItem("auth_token");
-    if (!token) return;
-    try {
-      const started = await startFeePayment(studentId, payFor.id, amount, token);
-      setPayFor(null);
-      await WebBrowser.openBrowserAsync(started.url);
-      let status = await checkFeePayment(started.paymentId, token);
-      for (let i = 0; i < 4 && status === "CREATED"; i++) {
-        await wait(2500);
-        status = await checkFeePayment(started.paymentId, token);
-      }
-      if (status === "PAID") {
-        Alert.alert("Payment received", `${rupees(started.amount)} received. The centre will confirm it shortly.`);
-      } else if (status === "CREATED") {
-        Alert.alert("Payment not finished", "If money was taken from your account, it will show here within a few minutes.");
-      }
-      load(true);
-    } catch (e) {
-      Alert.alert("Payment", e instanceof Error ? e.message : "Could not start the payment.");
-    }
-  }
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }} edges={["top"]}>
@@ -348,23 +224,13 @@ export default function FeesScreen() {
           />
         ) : (
           <>
-            {accounts.map(a => (
-              <AccountCard
-                key={a.id}
-                a={a}
-                today={today}
-                showProgram={accounts.length > 1 || !!a.program}
-                pending={pending.filter(p => p.admissionId === a.id)}
-                onPay={canPay ? setPayFor : undefined}
-              />
-            ))}
+            {accounts.map(a => <AccountCard key={a.id} a={a} today={today} showProgram={accounts.length > 1 || !!a.program} />)}
             <Text style={{ fontSize: 12, color: t.text3, textAlign: "center", lineHeight: 18, marginTop: 4 }}>
               Figures come from the centre&apos;s fee records. If something looks wrong, please contact the centre office.
             </Text>
           </>
         )}
       </ScrollView>
-      <PaySheet key={payFor?.id ?? "none"} account={payFor} onClose={() => setPayFor(null)} onPay={pay} />
     </SafeAreaView>
   );
 }
