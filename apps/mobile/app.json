@@ -21,7 +21,7 @@
       "predictiveBackGestureEnabled": false,
       "package": "com.kapconnect.app",
       "googleServicesFile": "./google-services.json",
-      "versionCode": 56
+      "versionCode": 57
     },
     "web": {
       "output": "static",
