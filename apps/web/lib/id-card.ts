@@ -20,9 +20,14 @@ export type IdCardStudent = {
 
 const W = 638;
 const H = 1012;
-const GREEN = "#08BD80";
-const INK = "#0F172A";
-const MUTED = "#64748B";
+// Colours taken from the centre's printed ID card.
+const BG = "#357ABF";
+const NAME_BG = "#DEEEFF";
+const ROLL_BG = "#1E6DB0";
+const NAME_INK = "#2E6DB4";
+const QR_INK = "#2B2D42";
+const PHONE_ICON = "M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z";
+const FONT = `system-ui, -apple-system, "Segoe UI", sans-serif`;
 
 function loadImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise(resolve => {
@@ -33,102 +38,93 @@ function loadImage(src: string): Promise<HTMLImageElement | null> {
   });
 }
 
-function fitText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, size: number, weight = 700): number {
+function fitText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, size: number, weight = 600): number {
   let s = size;
   do {
-    ctx.font = `${weight} ${s}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+    ctx.font = `${weight} ${s}px ${FONT}`;
     if (ctx.measureText(text).width <= maxWidth) break;
-    s -= 2;
-  } while (s > 18);
+    s -= 1;
+  } while (s > 14);
   return s;
 }
 
-function prettyDob(dob: string | null | undefined): string {
-  if (!dob) return "";
-  const m = dob.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  return m ? `${m[3]}/${m[2]}/${m[1]}` : dob;
-}
-
+/** Same layout as the printed card: logo pill, round photo, name | roll bar, batch and phone, big QR. */
 export async function drawIdCard(s: IdCardStudent): Promise<string> {
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext("2d")!;
+  ctx.textBaseline = "middle";
 
-  // Background + header band
-  ctx.fillStyle = "#FFFFFF";
+  ctx.fillStyle = BG;
   ctx.fillRect(0, 0, W, H);
-  const grad = ctx.createLinearGradient(0, 0, W, 0);
-  grad.addColorStop(0, "#059669");
-  grad.addColorStop(1, GREEN);
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, W, 210);
 
-  const logo = await loadImage("/kap_logo_transparent.png");
+  // Logo pill
+  ctx.fillStyle = "#FFFFFF";
+  ctx.beginPath();
+  ctx.roundRect(178, 40, 282, 88, 44);
+  ctx.fill();
+  const logo = await loadImage("/unacademy_logo.png");
   if (logo) {
-    const h = 70;
-    const w = (logo.width / logo.height) * h;
+    const w = 236;
+    const h = (logo.height / logo.width) * w;
+    ctx.drawImage(logo, (W - w) / 2, 84 - h / 2, w, h);
+  }
+
+  // Round photo (left white to paste the photo on when printing)
+  ctx.fillStyle = "#FFFFFF";
+  ctx.beginPath();
+  ctx.arc(W / 2, 284, 128, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#C7D7EA";
+  ctx.textAlign = "center";
+  ctx.font = `600 20px ${FONT}`;
+  ctx.fillText("PHOTO", W / 2, 284);
+
+  // Name | roll number bar
+  const bx = 42, by = 452, bw = W - 84, bh = 56, split = bx + Math.round(bw * 0.56);
+  ctx.fillStyle = ROLL_BG;
+  ctx.beginPath();
+  ctx.roundRect(bx, by, bw, bh, 10);
+  ctx.fill();
+  ctx.fillStyle = NAME_BG;
+  ctx.beginPath();
+  ctx.roundRect(bx, by, split - bx, bh, [10, 0, 0, 10]);
+  ctx.fill();
+  ctx.fillStyle = NAME_INK;
+  fitText(ctx, s.name, split - bx - 24, 26);
+  ctx.fillText(s.name, (bx + split) / 2, by + bh / 2 + 1);
+  ctx.fillStyle = "#FFFFFF";
+  fitText(ctx, s.enrollmentNo, bx + bw - split - 20, 27, 600);
+  ctx.fillText(s.enrollmentNo, (split + bx + bw) / 2, by + bh / 2 + 1);
+
+  // Batch and parent phone
+  const phone = (s.parent?.phone || "").replace(/^\+?91(?=\d{10}$)/, "");
+  ctx.fillStyle = "#FFFFFF";
+  if (s.batch) {
+    fitText(ctx, s.batch, 250, 26, 500);
+    ctx.fillText(s.batch, 196, 540);
+  }
+  if (phone) {
+    ctx.font = `500 26px ${FONT}`;
+    const tw = ctx.measureText(phone).width;
+    const cx = 460;
+    ctx.fillText(phone, cx + 16, 540);
+    // Handset icon (Material "call" glyph, 24x24 path scaled to 26px)
     ctx.save();
-    ctx.filter = "brightness(0) invert(1)";
-    ctx.drawImage(logo, (W - w) / 2, 34, w, h);
+    ctx.translate(cx + 16 - tw / 2 - 36, 540 - 13);
+    ctx.scale(26 / 24, 26 / 24);
+    ctx.fill(new Path2D(PHONE_ICON));
     ctx.restore();
   }
+
+  // QR on a white square
+  const qs = 408, qx = (W - qs) / 2, qy = 566;
   ctx.fillStyle = "#FFFFFF";
-  ctx.textAlign = "center";
-  ctx.font = `600 26px system-ui, -apple-system, "Segoe UI", sans-serif`;
-  ctx.fillText(`Unacademy Nashik · ${s.center || "College Road"}`, W / 2, 150);
-  ctx.font = `500 20px system-ui, -apple-system, "Segoe UI", sans-serif`;
-  ctx.fillText("STUDENT IDENTITY CARD", W / 2, 184);
-
-  // Photo box (paste the photo here when printing)
-  const px = (W - 200) / 2;
-  ctx.fillStyle = "#F1F5F9";
-  ctx.strokeStyle = "#CBD5E1";
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.roundRect(px, 240, 200, 240, 18);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = "#94A3B8";
-  ctx.font = `500 20px system-ui, -apple-system, "Segoe UI", sans-serif`;
-  ctx.fillText("PHOTO", W / 2, 366);
-
-  // Name + roll
-  ctx.fillStyle = INK;
-  fitText(ctx, s.name, W - 60, 40);
-  ctx.fillText(s.name, W / 2, 536);
-  ctx.fillStyle = GREEN;
-  ctx.font = `700 28px ui-monospace, "SF Mono", Menlo, monospace`;
-  ctx.fillText(`Roll No. ${s.enrollmentNo}`, W / 2, 578);
-
-  // Details
-  const rows: [string, string][] = [
-    ["Course", s.course || ""],
-    ["Batch", s.batch || ""],
-    ["Date of birth", prettyDob(s.dob)],
-    ["Parent", [s.fatherName || s.parent?.name || "", s.parent?.phone || ""].filter(Boolean).join(" · ")],
-  ].filter(([, v]) => v) as [string, string][];
-
-  ctx.textAlign = "left";
-  let y = 630;
-  for (const [k, v] of rows) {
-    ctx.fillStyle = MUTED;
-    ctx.font = `500 20px system-ui, -apple-system, "Segoe UI", sans-serif`;
-    ctx.fillText(k, 44, y);
-    ctx.fillStyle = INK;
-    fitText(ctx, v, W - 44 - 210, 22, 600);
-    ctx.fillText(v, 210, y);
-    y += 36;
-  }
-
-  // QR
-  const qr = await QRCode.toDataURL(s.qrCode || `${s.id}:${s.enrollmentNo}`, { width: 220, margin: 1, color: { dark: "#1E1B4B", light: "#ffffff" } });
+  ctx.fillRect(qx, qy, qs, qs);
+  const qr = await QRCode.toDataURL(s.qrCode || `${s.id}:${s.enrollmentNo}`, { width: 720, margin: 0, color: { dark: QR_INK, light: "#ffffff" } });
   const qrImg = await loadImage(qr);
-  if (qrImg) ctx.drawImage(qrImg, (W - 200) / 2, 780, 200, 200);
-
-  // Footer strip
-  ctx.fillStyle = GREEN;
-  ctx.fillRect(0, H - 18, W, 18);
+  if (qrImg) ctx.drawImage(qrImg, qx + 26, qy + 26, qs - 52, qs - 52);
 
   return canvas.toDataURL("image/png");
 }
