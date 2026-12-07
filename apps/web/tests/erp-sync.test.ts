@@ -103,8 +103,12 @@ describe("diffStudent", () => {
     expect(diffStudent(cur, erp, "JEE A")).toEqual({});
   });
 
-  it("follows a batch change and links the admission", () => {
-    expect(diffStudent({ ...cur, erpAdmissionId: null }, erp, "JEE B")).toEqual({ batch: "JEE B", erpAdmissionId: "ADM-1" });
+  it("keeps the KAP Connect batch and links the admission", () => {
+    expect(diffStudent({ ...cur, erpAdmissionId: null }, erp, "JEE B")).toEqual({ erpAdmissionId: "ADM-1" });
+  });
+
+  it("gives the ERP batch only to a student with no batch", () => {
+    expect(diffStudent({ ...cur, batch: "" }, erp, "JEE B")).toEqual({ batch: "JEE B" });
   });
 
   it("never blanks a value an admin typed", () => {

@@ -148,7 +148,9 @@ export function diffStudent(cur: Existing, erp: ErpStudent, batchName: string): 
     // Never blank out a value an admin typed in KAP Connect.
     if (v && v !== cur[k]) out[k] = v;
   }
-  if (batchName && batchName !== cur.batch) out["batch"] = batchName;
+  // The batch is KAP Connect's: teachers arrange existing students themselves.
+  // The ERP batch is used only for a new student, or one with no batch yet.
+  if (batchName && !cur.batch.trim()) out["batch"] = batchName;
   if (cur.erpAdmissionId !== erp.admissionId) out["erpAdmissionId"] = erp.admissionId;
   return out;
 }
@@ -243,13 +245,15 @@ export async function runErpSync(
         res.problems.push({ admissionId: s.admissionId, enrollmentNo: s.enrollmentNo, name: s.name, reason: "KAP Connect has two students with this enrollment no" });
         continue;
       }
-      const batch = await batchName(s.batch, s.center);
       const details = {
         fatherName: s.fatherName, motherName: s.motherName, studentPhone: s.studentPhone,
         dob: s.dob, gender: s.gender, address: s.address, course: s.course,
       };
 
       if (matches.length === 1) {
+        // Only look up (and maybe create) the ERP batch when it will be used,
+        // so syncing never leaves empty ERP-named batches behind.
+        const batch = matches[0]!.batch.trim() ? "" : await batchName(s.batch, s.center);
         const change = diffStudent(matches[0]!, s, batch);
         if (Object.keys(change).length === 0) { res.unchanged++; continue; }
         await prisma.student.update({ where: { id: matches[0]!.id }, data: { ...change, erpSyncedAt: new Date() } });
@@ -264,6 +268,7 @@ export async function runErpSync(
         (await prisma.parent.findFirst({ where: { phone: { in: phones } } })) ??
         (await prisma.parent.create({ data: { name: s.parentName, phone: s.parentPhone } }));
 
+      const batch = await batchName(s.batch, s.center);
       await prisma.$transaction(async tx => {
         const created = await tx.student.create({
           data: {
