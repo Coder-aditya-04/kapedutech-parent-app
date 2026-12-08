@@ -20,115 +20,136 @@ export type IdCardStudent = {
 
 const W = 638;
 const H = 1012;
-const GREEN = "#08BD80";
-const INK = "#0F172A";
-const MUTED = "#64748B";
+// Colours and layout follow the centre's printed card (Aditya's sample, 7 Dec).
+const BLUE = "#357ABF";
+const DEEP = "#0764A7";
+const PALE = "#E2F0FB";
+const NAME_INK = "#2F6DB5";
+const FONT = `system-ui, -apple-system, "Segoe UI", Poppins, sans-serif`;
 
 function loadImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise(resolve => {
     const img = new Image();
+    img.crossOrigin = "anonymous";
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
     img.src = src;
   });
 }
 
-function fitText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, size: number, weight = 700): number {
+function fitText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, size: number, weight = 600): number {
   let s = size;
   do {
-    ctx.font = `${weight} ${s}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+    ctx.font = `${weight} ${s}px ${FONT}`;
     if (ctx.measureText(text).width <= maxWidth) break;
-    s -= 2;
-  } while (s > 18);
+    s -= 1;
+  } while (s > 14);
   return s;
 }
 
-function prettyDob(dob: string | null | undefined): string {
-  if (!dob) return "";
-  const m = dob.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  return m ? `${m[3]}/${m[2]}/${m[1]}` : dob;
+function initials(name: string): string {
+  return name.trim().split(/\s+/).slice(0, 2).map(w => w[0] ?? "").join("").toUpperCase();
 }
 
-export async function drawIdCard(s: IdCardStudent): Promise<string> {
+function phoneIcon(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
+  // Simple handset glyph, drawn so it never depends on an emoji font.
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(size / 24, size / 24);
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fill(new Path2D("M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1L6.6 10.8z"));
+  ctx.restore();
+}
+
+/** `photo` is an image URL (ERP admission photo) or none: then initials go in the circle. */
+export async function drawIdCard(s: IdCardStudent, photo?: string | null): Promise<string> {
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext("2d")!;
-
-  // Background + header band
-  ctx.fillStyle = "#FFFFFF";
-  ctx.fillRect(0, 0, W, H);
-  const grad = ctx.createLinearGradient(0, 0, W, 0);
-  grad.addColorStop(0, "#059669");
-  grad.addColorStop(1, GREEN);
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, W, 210);
-
-  const logo = await loadImage("/kap_logo_transparent.png");
-  if (logo) {
-    const h = 70;
-    const w = (logo.width / logo.height) * h;
-    ctx.save();
-    ctx.filter = "brightness(0) invert(1)";
-    ctx.drawImage(logo, (W - w) / 2, 34, w, h);
-    ctx.restore();
-  }
-  ctx.fillStyle = "#FFFFFF";
+  ctx.textBaseline = "middle";
   ctx.textAlign = "center";
-  ctx.font = `600 26px system-ui, -apple-system, "Segoe UI", sans-serif`;
-  ctx.fillText(`Unacademy Nashik · ${s.center || "College Road"}`, W / 2, 150);
-  ctx.font = `500 20px system-ui, -apple-system, "Segoe UI", sans-serif`;
-  ctx.fillText("STUDENT IDENTITY CARD", W / 2, 184);
 
-  // Photo box (paste the photo here when printing)
-  const px = (W - 200) / 2;
-  ctx.fillStyle = "#F1F5F9";
-  ctx.strokeStyle = "#CBD5E1";
-  ctx.lineWidth = 3;
+  ctx.fillStyle = BLUE;
+  ctx.fillRect(0, 0, W, H);
+
+  // Logo pill
+  ctx.fillStyle = "#FFFFFF";
   ctx.beginPath();
-  ctx.roundRect(px, 240, 200, 240, 18);
+  ctx.roundRect(178, 39, 282, 90, 45);
   ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = "#94A3B8";
-  ctx.font = `500 20px system-ui, -apple-system, "Segoe UI", sans-serif`;
-  ctx.fillText("PHOTO", W / 2, 366);
-
-  // Name + roll
-  ctx.fillStyle = INK;
-  fitText(ctx, s.name, W - 60, 40);
-  ctx.fillText(s.name, W / 2, 536);
-  ctx.fillStyle = GREEN;
-  ctx.font = `700 28px ui-monospace, "SF Mono", Menlo, monospace`;
-  ctx.fillText(`Roll No. ${s.enrollmentNo}`, W / 2, 578);
-
-  // Details
-  const rows: [string, string][] = [
-    ["Course", s.course || ""],
-    ["Batch", s.batch || ""],
-    ["Date of birth", prettyDob(s.dob)],
-    ["Parent", [s.fatherName || s.parent?.name || "", s.parent?.phone || ""].filter(Boolean).join(" · ")],
-  ].filter(([, v]) => v) as [string, string][];
-
-  ctx.textAlign = "left";
-  let y = 630;
-  for (const [k, v] of rows) {
-    ctx.fillStyle = MUTED;
-    ctx.font = `500 20px system-ui, -apple-system, "Segoe UI", sans-serif`;
-    ctx.fillText(k, 44, y);
-    ctx.fillStyle = INK;
-    fitText(ctx, v, W - 44 - 210, 22, 600);
-    ctx.fillText(v, 210, y);
-    y += 36;
+  const logo = await loadImage("/unacademy-logo.png");
+  if (logo) {
+    const w = 226;
+    const h = (logo.height / logo.width) * w;
+    ctx.drawImage(logo, (W - w) / 2, 84 - h / 2, w, h);
   }
 
-  // QR
-  const qr = await QRCode.toDataURL(s.qrCode || `${s.id}:${s.enrollmentNo}`, { width: 220, margin: 1, color: { dark: "#1E1B4B", light: "#ffffff" } });
-  const qrImg = await loadImage(qr);
-  if (qrImg) ctx.drawImage(qrImg, (W - 200) / 2, 780, 200, 200);
+  // Round photo
+  const cx = W / 2, cy = 289, r = 129;
+  ctx.fillStyle = "#FFFFFF";
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fill();
+  const img = photo ? await loadImage(photo) : null;
+  if (img) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, r - 4, 0, Math.PI * 2);
+    ctx.clip();
+    const scale = Math.max((2 * r) / img.width, (2 * r) / img.height);
+    const w = img.width * scale, h = img.height * scale;
+    ctx.drawImage(img, cx - w / 2, cy - h / 2, w, h);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = PALE;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r - 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = NAME_INK;
+    ctx.font = `700 84px ${FONT}`;
+    ctx.fillText(initials(s.name), cx, cy + 4);
+  }
 
-  // Footer strip
-  ctx.fillStyle = GREEN;
-  ctx.fillRect(0, H - 18, W, 18);
+  // Name | roll bar
+  const by = 458, bh = 56, split = 348;
+  ctx.fillStyle = DEEP;
+  ctx.beginPath();
+  ctx.roundRect(42, by, W - 84, bh, 12);
+  ctx.fill();
+  ctx.fillStyle = PALE;
+  ctx.beginPath();
+  ctx.roundRect(42, by, split - 42, bh, [12, 0, 0, 12]);
+  ctx.fill();
+  ctx.fillStyle = NAME_INK;
+  fitText(ctx, s.name, split - 42 - 28, 27, 600);
+  ctx.fillText(s.name, (42 + split) / 2, by + bh / 2 + 1);
+  ctx.fillStyle = "#FFFFFF";
+  fitText(ctx, s.enrollmentNo, W - 42 - split - 24, 28, 600);
+  ctx.fillText(s.enrollmentNo, (split + W - 42) / 2, by + bh / 2 + 1);
+
+  // Batch and phone
+  const ly = 546;
+  ctx.fillStyle = "#FFFFFF";
+  ctx.textAlign = "left";
+  fitText(ctx, s.batch || s.course || "", 240, 26, 500);
+  ctx.fillText(s.batch || s.course || "", 112, ly);
+  const phone = s.parent?.phone || "";
+  if (phone) {
+    ctx.font = `500 27px ${FONT}`;
+    const tw = ctx.measureText(phone).width;
+    const x = W - 76 - tw;
+    phoneIcon(ctx, x - 34, ly - 13, 26);
+    ctx.fillText(phone, x, ly);
+  }
+
+  // QR on white
+  const qx = 108, qy = 568, qs = W - 2 * qx;
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fillRect(qx, qy, qs, qs);
+  const qr = await QRCode.toDataURL(s.qrCode || `${s.id}:${s.enrollmentNo}`, { width: 600, margin: 0, errorCorrectionLevel: "M", color: { dark: "#2D2F45", light: "#ffffff" } });
+  const qrImg = await loadImage(qr);
+  if (qrImg) ctx.drawImage(qrImg, qx + 26, qy + 26, qs - 52, qs - 52);
 
   return canvas.toDataURL("image/png");
 }
