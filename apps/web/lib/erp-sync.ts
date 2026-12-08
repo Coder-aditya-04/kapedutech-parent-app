@@ -217,7 +217,7 @@ export async function runErpSync(
       where: { enrollmentNo: { in: rolls } },
       select: { id: true, enrollmentNo: true, batch: true, erpAdmissionId: true, name: true, center: true, fatherName: true, motherName: true, studentPhone: true, dob: true, gender: true, address: true, course: true },
     }),
-    prisma.batch.findMany({ select: { name: true, center: true } }),
+    prisma.batch.findMany({ select: { name: true, center: true, erpNames: true } }),
   ]);
 
   const existing = new Map<string, Existing[]>();
@@ -227,6 +227,9 @@ export async function runErpSync(
   // student is not dropped from a batch over "JEE A" vs "Jee A".
   const batchKey = (name: string, center: string) => `${center}|${name.trim().toLowerCase()}`;
   const knownBatch = new Map(batches.map(b => [batchKey(b.name, b.center), b.name]));
+  // Settings > ERP batch names: an ERP name linked to a KAP Connect batch goes
+  // straight into that batch, and no ERP-named batch is created.
+  for (const b of batches) for (const n of b.erpNames) knownBatch.set(batchKey(n, b.center), b.name);
   async function batchName(name: string, center: string): Promise<string> {
     if (!name) return "";
     const key = batchKey(name, center);

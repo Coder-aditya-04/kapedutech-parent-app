@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import ErpBatchNames from "./ErpBatchNames";
 
 type Batch = { id: string; name: string };
 type SubjectConfig = { name: string; max: number };
@@ -81,6 +82,8 @@ export default function SettingsPage() {
         <h1 style={{ margin: 0, fontSize: 24, fontWeight: 700, color: "var(--admin-text)", letterSpacing: "-0.3px" }}>Settings</h1>
         <p style={{ margin: "4px 0 0", fontSize: 12, color: "var(--admin-text-faint)" }}>Configure how results are calculated and shown to students</p>
       </div>
+
+      <ErpBatchNames />
 
       {/* How Results Work — explanation card */}
       <div style={{ ...card, padding: 24 }}>
