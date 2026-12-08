@@ -63,6 +63,9 @@ model Batch {
   name      String
   center    String   @default("College Road")
   createdAt DateTime @default(now())
+  // ERP batch names that mean this batch (Settings > ERP batch names). A new
+  // student synced from the ERP with one of these goes into this batch.
+  erpNames  String[] @default([])
 
   @@unique([name, center])
 }
