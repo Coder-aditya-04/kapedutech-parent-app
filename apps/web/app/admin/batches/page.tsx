@@ -2,6 +2,7 @@
 import React, { useEffect, useState, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { usePolling } from "@/lib/usePolling";
+import { useAdminYear } from "@/lib/useAdminYear";
 import { motion, AnimatePresence } from "framer-motion";
 
 type Batch = { id: string; name: string; center: string; createdAt: string };
@@ -89,6 +90,7 @@ export default function BatchesPage() {
   const [batches, setBatches] = useState<Analytics[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterCenter, setFilterCenter] = useState("");
+  const [year] = useAdminYear();
   const [newName, setNewName] = useState("");
   const [newCenter, setNewCenter] = useState(CENTERS[0]);
   const [creating, setCreating] = useState(false);
@@ -100,12 +102,16 @@ export default function BatchesPage() {
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     try {
-      const url = filterCenter ? `/api/admin/batches/analytics?center=${encodeURIComponent(filterCenter)}` : "/api/admin/batches/analytics";
-      const res = await fetch(url);
-      setBatches(res.ok ? await res.json() : []);
+      const q = new URLSearchParams();
+      if (filterCenter) q.set("center", filterCenter);
+      if (year) q.set("year", year);
+      const res = await fetch(`/api/admin/batches/analytics${q.size ? `?${q}` : ""}`);
+      const all: Analytics[] = res.ok ? await res.json() : [];
+      // With a year picked, show only the batches that have students in it.
+      setBatches(year ? all.filter(b => b.totalStudents > 0) : all);
     } catch {}
     setLoading(false);
-  }, [filterCenter]);
+  }, [filterCenter, year]);
 
   useEffect(() => { load(); }, [load]);
 

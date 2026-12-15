@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
+import { sessionOfRoll } from "@/lib/academic-year";
 
 export async function GET(request: NextRequest) {
   const denied = requireAdmin(request);
@@ -8,6 +9,8 @@ export async function GET(request: NextRequest) {
 
   try {
     const center = request.nextUrl.searchParams.get("center") ?? undefined;
+    // Academic year ("2025-26"), from the enrollment number; empty = all years.
+    const year = request.nextUrl.searchParams.get("year") ?? "";
     const batches = await prisma.batch.findMany({
       where: center ? { center } : {},
       orderBy: { createdAt: "asc" },
@@ -22,9 +25,9 @@ export async function GET(request: NextRequest) {
     const analytics = await Promise.all(batches.map(async batch => {
       const students = await prisma.student.findMany({
         where: { batch: batch.name, ...(center ? { center } : {}) },
-        select: { id: true },
+        select: { id: true, enrollmentNo: true },
       });
-      const studentIds = students.map(s => s.id);
+      const studentIds = students.filter(s => !year || sessionOfRoll(s.enrollmentNo) === year).map(s => s.id);
       const totalStudents = studentIds.length;
 
       if (totalStudents === 0) return { ...batch, totalStudents: 0, avgAttendancePct: 0 };
