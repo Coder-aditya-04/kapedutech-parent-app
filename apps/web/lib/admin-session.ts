@@ -35,8 +35,18 @@ function safeEqual(a: string, b: string): boolean {
   return x.length === y.length && timingSafeEqual(x, y);
 }
 
+// Trimmed, with one pair of wrapping quotes removed: values pasted into the
+// Vercel dashboard often carry a trailing space/newline or quotes.
+export function cleanEnvPassword(raw: string | undefined): string | null {
+  let v = (raw ?? "").trim();
+  if (v.length >= 2 && ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'")))) {
+    v = v.slice(1, -1).trim();
+  }
+  return v || null;
+}
+
 export function envOwnerPassword(): string | null {
-  return process.env["ADMIN_OWNER_PASSWORD"] || null;
+  return cleanEnvPassword(process.env["ADMIN_OWNER_PASSWORD"]);
 }
 
 function envOwnerVersion(secret: string): string | null {
