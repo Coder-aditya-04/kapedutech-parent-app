@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
+import { auditAdmin } from "@/lib/admin-audit";
 
 export async function POST(request: NextRequest) {
   const denied = requireAdmin(request);
@@ -69,6 +70,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    await auditAdmin(request, "student.import", "", { rows: rows.length, created, skipped });
     return Response.json({ created, skipped, errors }, { status: 201 });
   } catch (e) {
     console.error("[admin-students-import]", e);

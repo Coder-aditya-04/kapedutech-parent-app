@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
+import { auditAdmin } from "@/lib/admin-audit";
 
 // Settings > ERP batch names. Links an ERP batch name to a KAP Connect batch
 // at one centre: students already in the ERP-named batch move into the KAP
@@ -66,6 +67,7 @@ export async function POST(request: NextRequest) {
       });
       return { moved: moved.count, removed: removed.count };
     });
+    await auditAdmin(request, "batch.erp_name_link", `${target.name}: ${erpName}`);
     return Response.json(result);
   } catch (e) {
     console.error("[admin-erp-names-link]", e);
@@ -81,6 +83,7 @@ export async function DELETE(request: NextRequest) {
     const b = batchId ? await prisma.batch.findUnique({ where: { id: batchId } }) : null;
     if (!b || !erpName) return Response.json({ message: "Not found." }, { status: 404 });
     await prisma.batch.update({ where: { id: b.id }, data: { erpNames: b.erpNames.filter(n => !same(n, erpName)) } });
+    await auditAdmin(request, "batch.erp_name_unlink", `${b.name}: ${erpName}`);
     return Response.json({ ok: true });
   } catch (e) {
     console.error("[admin-erp-names-unlink]", e);

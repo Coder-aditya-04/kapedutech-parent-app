@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
+import { auditAdmin } from "@/lib/admin-audit";
 
 export async function DELETE(
   request: NextRequest,
@@ -20,6 +21,7 @@ export async function DELETE(
     }
 
     await prisma.batch.delete({ where: { id } });
+    await auditAdmin(request, "batch.delete", `${batchRecord.name} (${batchRecord.center})`);
     return Response.json({ message: "Batch deleted." });
   } catch (e) {
     console.error("[admin-batch-delete]", e);

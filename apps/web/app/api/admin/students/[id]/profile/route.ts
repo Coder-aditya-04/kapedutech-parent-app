@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
+import { auditAdmin } from "@/lib/admin-audit";
 
 const WORKING_DAY_THRESHOLD = 0.15;
 
@@ -18,6 +19,7 @@ export async function GET(
       include: { parent: { select: { name: true, phone: true, email: true } } },
     });
     if (!student) return Response.json({ message: "Student not found" }, { status: 404 });
+    void auditAdmin(request, "student.view", id, { name: student.name, enrollmentNo: student.enrollmentNo });
 
     const sixtyDaysAgo = new Date(Date.now() - 60 * 86400000).toISOString().slice(0, 10);
 

@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
+import { auditAdmin } from "@/lib/admin-audit";
 import { erpConfigured } from "@/lib/erp";
 import { runErpSync, syncIfStale } from "@/lib/erp-sync";
 
@@ -30,6 +31,7 @@ export async function POST(request: NextRequest) {
   try {
     const body = (await request.json().catch(() => ({}))) as { ifStale?: boolean };
     const result = body.ifStale ? await syncIfStale("page-open", 2) : await runErpSync("admin");
+    await auditAdmin(request, "erp.sync_run");
     return Response.json({ ran: !!result, result });
   } catch (e) {
     console.error("[erp-sync]", e);

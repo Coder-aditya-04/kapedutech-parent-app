@@ -13,22 +13,6 @@ function duration(inMs: number, outMs: number) {
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 
-function exportCSV(summaries: Summary[], date: string) {
-  const rows = [
-    ["Name", "Enrollment", "Batch", "Punch In", "Punch Out", "Duration", "Status"],
-    ...summaries.map(s => {
-      const status = s.punchIn && s.punchOut ? "Complete" : s.punchIn ? "Partial" : "Absent";
-      const dur = s.punchInMs && s.punchOutMs ? duration(s.punchInMs, s.punchOutMs) : "";
-      return [s.student.name, s.student.enrollmentNo, s.student.batch || "", s.punchIn || "", s.punchOut || "", dur, status];
-    }),
-  ];
-  const csv = rows.map(r => r.map(v => `"${v}"`).join(",")).join("\n");
-  const blob = new Blob([csv], { type: "text/csv" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a"); a.href = url; a.download = `attendance_${date}.csv`; a.click();
-  URL.revokeObjectURL(url);
-}
-
 const chip = (active: boolean): React.CSSProperties => ({
   padding: "6px 14px", borderRadius: 100, border: "1px solid",
   borderColor: active ? "var(--admin-accent)" : "var(--admin-card-border)",
@@ -239,13 +223,6 @@ export default function AttendancePage() {
           {(alertState === "done" || alertState === "error") && alertMsg && (
             <span style={{ fontSize: 12, color: alertState === "done" ? "#059669" : "#DC2626", fontWeight: 500 }}>{alertMsg}</span>
           )}
-          <button
-            onClick={() => exportCSV(summaries, date)}
-            style={{ display: "flex", alignItems: "center", gap: 6, padding: "9px 18px", border: "1px solid var(--admin-card-border)", borderRadius: 100, background: "var(--admin-card-bg)", color: "var(--admin-text)", fontSize: 13, fontWeight: 500, cursor: "pointer" }}
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            Export CSV
-          </button>
         </div>
       </div>
 
