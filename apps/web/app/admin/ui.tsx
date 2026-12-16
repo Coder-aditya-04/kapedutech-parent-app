@@ -121,6 +121,9 @@ export function SegPill<T extends string>({ options, value, onChange, label }: {
   );
 }
 
+/** Rounded so the server and the browser print the same number (no hydration mismatch). */
+const rd = (n: number) => Math.round(n * 100) / 100;
+
 /** 40 ticks over a 270 degree sweep that light up one by one; the label is HTML. */
 export function TickDial({ pct, size = 112, color = "var(--kap-ok)", children }: { pct: number; size?: number; color?: string; children?: React.ReactNode }) {
   const N = 40;
@@ -140,7 +143,7 @@ export function TickDial({ pct, size = 112, color = "var(--kap-ok)", children }:
         {Array.from({ length: N }, (_, i) => {
           const a = ((-225 + (270 * i) / (N - 1)) * Math.PI) / 180;
           return (
-            <line key={i} x1={r + r1 * Math.cos(a)} y1={r + r1 * Math.sin(a)} x2={r + r2 * Math.cos(a)} y2={r + r2 * Math.sin(a)}
+            <line key={i} x1={rd(r + r1 * Math.cos(a))} y1={rd(r + r1 * Math.sin(a))} x2={rd(r + r2 * Math.cos(a))} y2={rd(r + r2 * Math.sin(a))}
               stroke={i < on ? color : "var(--kap-track)"} strokeWidth={3} strokeLinecap="round"
               style={{ transition: "stroke .25s ease" }} />
           );
