@@ -65,7 +65,7 @@ export default function ErpSyncBar({ onSynced }: { onSynced: () => void }) {
   return (
     <div className="no-print" style={{ marginBottom: 16, background: "var(--admin-card-bg)", border: "1px solid var(--admin-card-border)", borderRadius: 14, padding: "10px 14px", fontSize: 13 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-        <span style={{ width: 8, height: 8, borderRadius: 8, background: busy ? "#F59E0B" : "var(--admin-accent)", flexShrink: 0 }} />
+        <span style={{ width: 8, height: 8, borderRadius: 8, background: busy ? "#D9A030" : "var(--admin-accent)", flexShrink: 0 }} />
         <span style={{ color: "var(--admin-text)", fontWeight: 600 }}>Linked to Unacademy ERP</span>
         <span style={{ color: "var(--admin-text-muted)" }}>
           {busy ? "Checking for new admissions…" : last ? `Last synced ${ago(last.startedAt)}` : "Not synced yet"}

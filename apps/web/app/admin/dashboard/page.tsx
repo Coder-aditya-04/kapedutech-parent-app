@@ -2,6 +2,8 @@
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { usePolling } from "@/lib/usePolling";
+import { useAdminMe } from "@/lib/useAdminMe";
+import { CountUp, SegPill } from "../ui";
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
 } from "recharts";
@@ -13,16 +15,16 @@ type BatchAnalytics = { id: string; name: string; totalStudents: number; avgAtte
 type TestMeta = { testName: string; testDate: string; count: number };
 type SubjectAvg = { subject: string; avg: number; fill: string };
 
-const PALETTE = ["#6366F1","#0D9488","#F59E0B","#0891B2","#8B5CF6","#BE185D","#08BD80","#EC4899"];
-function batchColor(name: string, all: string[]) { return PALETTE[all.indexOf(name) % PALETTE.length] ?? "#6366F1"; }
-function attColor(p: number) { return p >= 75 ? "#08BD80" : p >= 50 ? "#F59E0B" : "#FB923C"; }
-function attBg(p: number) { return p >= 75 ? "rgba(8,189,128,0.08)" : p >= 50 ? "rgba(245,158,11,0.08)" : "rgba(251,146,60,0.08)"; }
+const PALETTE = ["#5B6FD6","#3BA7A4","#D9A030","#2E8FA5","#8C74D6","#B5527F","#2F9467","#D9719E"];
+function batchColor(name: string, all: string[]) { return PALETTE[all.indexOf(name) % PALETTE.length] ?? "#5B6FD6"; }
+function attColor(p: number) { return p >= 75 ? "#2F9467" : p >= 50 ? "#D9A030" : "#E07B5C"; }
+function attBg(p: number) { return p >= 75 ? "rgba(47,148,103,0.08)" : p >= 50 ? "rgba(245,158,11,0.08)" : "rgba(251,146,60,0.08)"; }
 function greeting() {
   const h = new Date().getHours();
   return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
 }
 
-function Sparkline({ data, color = "#3B82F6", w = 120, h = 36 }: { data: number[]; color?: string; w?: number; h?: number }) {
+function Sparkline({ data, color = "#5B83E0", w = 120, h = 36 }: { data: number[]; color?: string; w?: number; h?: number }) {
   if (data.length < 2) return <svg width={w} height={h} />;
   const max = Math.max(...data, 1);
   const min = Math.min(...data, 0);
@@ -54,6 +56,7 @@ const CENTERS = ["All", "College Road", "Nashik Road"];
 
 export default function DashboardPage() {
   const router = useRouter();
+  const me = useAdminMe();
   const [students, setStudents] = useState<Student[]>([]);
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
   const [batches, setBatches] = useState<BatchAnalytics[]>([]);
@@ -145,7 +148,7 @@ export default function DashboardPage() {
     const filtered = subjectBatch === "All" ? subjectRaw : subjectRaw.filter(r => r.student?.batch === subjectBatch);
     if (!filtered.length) { setSubjectAvgs([]); return; }
     const subs = Object.keys(filtered[0].scores ?? {});
-    const COLORS = ["#6366F1","#08BD80","#F59E0B","#0891B2","#8B5CF6"];
+    const COLORS = ["#5B6FD6","#2F9467","#D9A030","#2E8FA5","#8C74D6"];
     setSubjectAvgs(subs.map((s, i) => ({
       subject: s,
       avg: Math.round(filtered.reduce((a, r) => a + (r.scores[s] ?? 0), 0) / filtered.length),
@@ -185,141 +188,81 @@ export default function DashboardPage() {
   return (
     <div className="admin-page" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
 
-      {/* ── Hero ──────────────────────────────────────────────────────────── */}
-      <div style={{
-        position: "relative", overflow: "hidden", borderRadius: 18,
-        background: [
-          "radial-gradient(circle at 8% 20%, rgba(8,189,128,0.55), transparent 45%)",
-          "radial-gradient(circle at 100% 35%, rgba(99,102,241,0.45), transparent 55%)",
-          "radial-gradient(circle at 75% 110%, rgba(236,72,153,0.30), transparent 55%)",
-          "radial-gradient(circle at 30% 110%, rgba(245,158,11,0.22), transparent 50%)",
-          "linear-gradient(135deg, #0E1A22 0%, #0B1B1E 50%, #0A1A1F 100%)",
-        ].join(","),
-        border: "1px solid rgba(255,255,255,0.08)",
-        padding: "22px 28px",
-        display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap",
-      }}>
-        {/* Concentric rings — same pattern as AI Caller */}
-        <div style={{ position: "absolute", right: -20, top: "50%", transform: "translateY(-50%)", opacity: 0.07, pointerEvents: "none" }}>
-          <svg width="220" height="220" viewBox="0 0 220 220" fill="none">
-            <circle cx="110" cy="110" r="106" stroke="white" strokeWidth="1"/>
-            <circle cx="110" cy="110" r="78" stroke="white" strokeWidth="1"/>
-            <circle cx="110" cy="110" r="50" stroke="white" strokeWidth="1"/>
-            <circle cx="110" cy="110" r="24" stroke="white" strokeWidth="1"/>
-          </svg>
+      {/* ── Hero (one per screen, as in the ERP) ─────────────────────────── */}
+      <div className="kap-hero kap-rise" style={{ padding: "24px 28px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
+        <div style={{ minWidth: 0 }}>
+          <h1 style={{ margin: 0, fontSize: 28, fontWeight: 800, color: "#fff", letterSpacing: "-0.03em" }}>{greeting()}, {me?.name ?? "Admin"} 👋</h1>
+          <p style={{ margin: "6px 0 0", fontSize: 13.5, color: "rgba(255,255,255,0.8)" }}>{students.length} students · {dateStr}</p>
         </div>
-        {/* Subtle left glow */}
-        <div style={{ position: "absolute", top: 0, left: 0, bottom: 0, width: 160, background: "linear-gradient(90deg, rgba(8,189,128,0.08), transparent)", pointerEvents: "none" }} />
-
-        <div style={{ display: "flex", alignItems: "center", gap: 14, position: "relative" }}>
-          <div style={{ width: 46, height: 46, borderRadius: 13, background: "rgba(255,255,255,0.1)", border: "1px solid rgba(255,255,255,0.15)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.85)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-          </div>
-          <div>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 3 }}>
-              <h2 style={{ margin: 0, fontSize: 19, fontWeight: 700, color: "#fff", letterSpacing: "-0.3px" }}>{greeting()}, Admin</h2>
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 10, color: "#4ADE80", background: "rgba(74,222,128,0.12)", border: "1px solid rgba(74,222,128,0.22)", borderRadius: 100, padding: "2px 8px", fontWeight: 700, letterSpacing: 0.5 }}>
-                <span style={{ width: 5, height: 5, borderRadius: "50%", background: "#4ADE80", display: "inline-block" }} />
-                LIVE
-              </span>
-            </div>
-            <p style={{ margin: 0, fontSize: 12, color: "rgba(255,255,255,0.40)" }}>{students.length} students enrolled · {dateStr}</p>
-          </div>
-        </div>
-
-        <div style={{ display: "flex", alignItems: "center", gap: 20, position: "relative" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
           <div style={{ textAlign: "right" }}>
-            <div style={{ fontSize: 10, color: "rgba(255,255,255,0.35)", fontWeight: 600, textTransform: "uppercase", letterSpacing: 1.2, marginBottom: 2 }}>Present Today</div>
-            <div style={{ fontSize: 30, fontWeight: 700, color: "#fff", letterSpacing: "-1.5px", lineHeight: 1 }}>
-              {loading ? "—" : allPresentIds.size}
-              <span style={{ fontSize: 14, fontWeight: 500, color: "rgba(255,255,255,0.30)", marginLeft: 4 }}>/ {students.length}</span>
+            <div style={{ fontSize: 12, color: "rgba(255,255,255,0.75)", fontWeight: 700, marginBottom: 2 }}>Present today</div>
+            <div style={{ fontSize: 40, fontWeight: 800, color: "#fff", letterSpacing: "-0.04em", lineHeight: 1 }}>
+              {loading ? "—" : <CountUp value={allPresentIds.size} />}
+              <span style={{ fontSize: 16, fontWeight: 600, color: "rgba(255,255,255,0.7)", marginLeft: 4 }}>/ {students.length}</span>
             </div>
-            <div style={{ fontSize: 11, color: attPct >= 75 ? "#4ADE80" : attPct >= 50 ? "#FCD34D" : "#FBBF24", fontWeight: 600, marginTop: 3 }}>
-              {attPct}% attendance rate
-            </div>
+            <div style={{ fontSize: 12, color: "rgba(255,255,255,0.85)", fontWeight: 700, marginTop: 4 }}>{attPct}% here</div>
           </div>
-          <button onClick={load} style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 14px", background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 10, color: "rgba(255,255,255,0.65)", fontSize: 12, fontWeight: 500, cursor: "pointer", flexShrink: 0 }}>
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-            Refresh · {refreshStr}
+          <button onClick={load} className="kap-btn" style={{ background: "rgba(255,255,255,0.14)", color: "#fff", boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.22)" }}>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            {refreshStr}
           </button>
         </div>
       </div>
 
       {/* ── Center filter ─────────────────────────────────────────────────── */}
-      <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-        <span style={{ fontSize: 11, fontWeight: 600, color: "var(--admin-text-faint)", textTransform: "uppercase", letterSpacing: 0.8, marginRight: 4 }}>Center</span>
-        {CENTERS.map(c => (
-          <button key={c} onClick={() => setCenter(c)} style={{
-            padding: "5px 14px", borderRadius: 100, border: "1px solid",
-            borderColor: center === c ? "var(--admin-accent)" : "var(--admin-card-border)",
-            background: center === c ? "var(--admin-accent)" : "var(--admin-input-bg)",
-            color: center === c ? "#fff" : "var(--admin-text-muted)",
-            fontSize: 12, fontWeight: 600, cursor: "pointer",
-          }}>{c}</button>
-        ))}
+      <div>
+        <SegPill label="Centre" value={center} onChange={setCenter} options={CENTERS.map(c => ({ value: c, label: c === "All" ? "All centres" : c }))} />
       </div>
 
-      {/* ── Stat Cards ────────────────────────────────────────────────────── */}
+      {/* ── Stat tiles ────────────────────────────────────────────────────── */}
       <div className="stat-grid">
         {([
           {
-            label: "Total Students",
-            color: "#0EA5E9",
-            value: loading ? "—" : students.length,
+            label: "Students", tone: "blue",
+            value: students.length, suffix: "",
             sub: `${batches.length} batch${batches.length !== 1 ? "es" : ""}`,
-            progress: 100,
             icon: <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 7a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>,
             onClick: () => router.push("/admin/students"),
           },
           {
-            label: "Present Today",
-            color: "#08BD80",
-            value: loading ? "—" : `${attPct}%`,
+            label: "Present today", tone: "sage",
+            value: attPct, suffix: "%",
             sub: `${allPresentIds.size} of ${students.length} students`,
-            progress: attPct,
             icon: <><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></>,
             onClick: () => router.push("/admin/attendance"),
           },
           {
-            label: "Need Attention",
-            color: atRiskBatches.length > 0 ? "#F59E0B" : "#08BD80",
-            value: loading ? "—" : atRiskBatches.length,
+            label: "Need attention", tone: atRiskBatches.length > 0 ? "coral" : "butter",
+            value: atRiskBatches.length, suffix: "",
             sub: atRiskBatches.length > 0 ? `batch${atRiskBatches.length !== 1 ? "es" : ""} below 75%` : "All batches on track",
-            progress: batches.length > 0 ? Math.round((batches.length - atRiskBatches.length) / batches.length * 100) : 100,
             icon: <><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></>,
             onClick: () => router.push("/admin/batches"),
           },
           {
-            label: "Tests Uploaded",
-            color: "#8B5CF6",
-            value: loading ? "—" : tests.length,
+            label: "Tests uploaded", tone: "lilac",
+            value: tests.length, suffix: "",
             sub: tests.length > 0 ? `Latest: ${tests[0]?.testName}` : "No tests yet",
-            progress: Math.min(tests.length * 10, 100),
             icon: <><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></>,
             onClick: () => router.push("/admin/results"),
           },
-        ] as { label: string; color: string; value: string | number; sub: string; progress: number; icon: React.ReactNode; onClick: () => void }[]).map((s, i) => (
-          <div
+        ] as { label: string; tone: string; value: number; suffix: string; sub: string; icon: React.ReactNode; onClick: () => void }[]).map((s, i) => (
+          <button
             key={i}
+            type="button"
             onClick={s.onClick}
-            style={{ ...card, padding: "18px 20px", position: "relative", overflow: "hidden", cursor: "pointer", transition: "box-shadow 0.2s, transform 0.2s" }}
-            onMouseEnter={e => { (e.currentTarget as HTMLDivElement).style.transform = "translateY(-2px)"; (e.currentTarget as HTMLDivElement).style.boxShadow = `0 8px 28px ${s.color}18`; }}
-            onMouseLeave={e => { (e.currentTarget as HTMLDivElement).style.transform = ""; (e.currentTarget as HTMLDivElement).style.boxShadow = ""; }}
+            className={`kap-tile t-${s.tone} kap-rise`}
+            style={{ animationDelay: `${0.05 * i}s`, border: 0, cursor: "pointer", textAlign: "left", font: "inherit", color: "inherit", display: "flex", flexDirection: "column", minHeight: 136 }}
           >
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-              <span style={{ fontSize: 10, fontWeight: 700, color: "var(--admin-text-faint)", letterSpacing: 0.9, textTransform: "uppercase" }}>{s.label}</span>
-              <div style={{ width: 30, height: 30, borderRadius: 9, background: `${s.color}14`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={s.color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{s.icon}</svg>
-              </div>
+              <span style={{ fontSize: 13, fontWeight: 700, color: "var(--admin-text-muted)" }}>{s.label}</span>
+              <svg className="kap-tile-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{s.icon}</svg>
             </div>
-            {/* Value in foreground color — not the accent color */}
-            <div style={{ fontSize: 32, fontWeight: 700, color: "var(--admin-text)", letterSpacing: "-1.5px", lineHeight: 1 }}>{s.value}</div>
-            <div style={{ fontSize: 11, color: "var(--admin-text-faint)", marginTop: 5, marginBottom: 12 }}>{s.sub}</div>
-            {/* Progress bar at bottom like AI Caller */}
-            <div style={{ height: 3, background: "var(--admin-card-border)", borderRadius: 100, overflow: "hidden" }}>
-              <div style={{ height: "100%", width: `${s.progress}%`, background: s.color, borderRadius: 100, transition: "width 0.8s ease" }} />
+            <div style={{ marginTop: "auto", fontSize: 40, fontWeight: 800, color: "var(--admin-text)", letterSpacing: "-0.04em", lineHeight: 1 }}>
+              {loading ? "—" : <CountUp value={s.value} suffix={s.suffix} />}
             </div>
-          </div>
+            <div style={{ fontSize: 12.5, color: "var(--admin-text-muted)", marginTop: 8, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>{s.sub}</div>
+          </button>
         ))}
       </div>
 
@@ -345,7 +288,7 @@ export default function DashboardPage() {
                 >
                   {["All", "College Road", "Nashik Road"].map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
-                {[{ label: "≥75%", color: "#08BD80" }, { label: "50–75%", color: "#F59E0B" }, { label: "<50%", color: "#FB923C" }].map(l => (
+                {[{ label: "≥75%", color: "#2F9467" }, { label: "50–75%", color: "#D9A030" }, { label: "<50%", color: "#E07B5C" }].map(l => (
                   <div key={l.label} style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 10, color: "var(--admin-text-faint)" }}>
                     <div style={{ width: 7, height: 7, borderRadius: 2, background: l.color }} />
                     {l.label}
@@ -398,9 +341,9 @@ export default function DashboardPage() {
           {atRiskBatches.length > 0 && (
             <div style={{ ...card, padding: 22, borderColor: "rgba(245,158,11,0.22)" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14 }}>
-                <div style={{ width: 7, height: 7, borderRadius: "50%", background: "#F59E0B", flexShrink: 0 }} />
+                <div style={{ width: 7, height: 7, borderRadius: "50%", background: "#D9A030", flexShrink: 0 }} />
                 <div style={{ fontSize: 14, fontWeight: 700, color: "var(--admin-text)" }}>Needs Attention</div>
-                <span style={{ marginLeft: "auto", fontSize: 10, color: "#F59E0B", background: "rgba(245,158,11,0.10)", border: "1px solid rgba(245,158,11,0.25)", borderRadius: 100, padding: "2px 8px", fontWeight: 700 }}>
+                <span style={{ marginLeft: "auto", fontSize: 10, color: "#D9A030", background: "rgba(245,158,11,0.10)", border: "1px solid rgba(245,158,11,0.25)", borderRadius: 100, padding: "2px 8px", fontWeight: 700 }}>
                   {atRiskBatches.length} below 75%
                 </span>
               </div>
@@ -431,7 +374,7 @@ export default function DashboardPage() {
               {atRiskBatches.length > 5 && (
                 <button
                   onClick={() => setShowAllRisk(p => !p)}
-                  style={{ marginTop: 10, width: "100%", padding: "8px 0", background: "rgba(245,158,11,0.06)", border: "1px solid rgba(245,158,11,0.18)", borderRadius: 10, color: "#F59E0B", fontSize: 12, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, transition: "background 0.15s" }}
+                  style={{ marginTop: 10, width: "100%", padding: "8px 0", background: "rgba(245,158,11,0.06)", border: "1px solid rgba(245,158,11,0.18)", borderRadius: 10, color: "#D9A030", fontSize: 12, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, transition: "background 0.15s" }}
                   onMouseEnter={e => (e.currentTarget.style.background = "rgba(245,158,11,0.12)")}
                   onMouseLeave={e => (e.currentTarget.style.background = "rgba(245,158,11,0.06)")}
                 >
@@ -563,10 +506,10 @@ export default function DashboardPage() {
             <div style={{ fontSize: 13, fontWeight: 700, color: "var(--admin-text)", marginBottom: 12 }}>Quick Actions</div>
             <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
               {[
-                { label: "View All Students", href: "/admin/students", color: "#0EA5E9" },
-                { label: "Mark Attendance", href: "/admin/attendance", color: "#08BD80" },
-                { label: "Upload Test Results", href: "/admin/results", color: "#8B5CF6" },
-                { label: "Generate QR Codes", href: "/admin/qr-codes", color: "#0891B2" },
+                { label: "View All Students", href: "/admin/students", color: "#4A8FD6" },
+                { label: "Mark Attendance", href: "/admin/attendance", color: "#2F9467" },
+                { label: "Upload Test Results", href: "/admin/results", color: "#8C74D6" },
+                { label: "Generate QR Codes", href: "/admin/qr-codes", color: "#2E8FA5" },
               ].map(a => (
                 <button
                   key={a.href}
@@ -590,8 +533,8 @@ export default function DashboardPage() {
         <div style={{ padding: "14px 22px", borderBottom: "1px solid var(--admin-card-border)", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <span style={{ fontSize: 14, fontWeight: 700, color: "var(--admin-text)" }}>Live Attendance</span>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 10, color: "#08BD80", background: "rgba(8,189,128,0.08)", border: "1px solid rgba(8,189,128,0.18)", borderRadius: 100, padding: "3px 10px", fontWeight: 600 }}>
-              <span style={{ width: 5, height: 5, borderRadius: "50%", background: "#08BD80", display: "inline-block" }} />
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 10, color: "#2F9467", background: "rgba(47,148,103,0.08)", border: "1px solid rgba(47,148,103,0.18)", borderRadius: 100, padding: "3px 10px", fontWeight: 600 }}>
+              <span style={{ width: 5, height: 5, borderRadius: "50%", background: "#2F9467", display: "inline-block" }} />
               Auto-refresh · {refreshStr}
             </span>
           </div>
@@ -638,10 +581,10 @@ export default function DashboardPage() {
                 }).map(s => {
                 const status = s.punchIn && s.punchOut ? "Complete" : s.punchIn ? "In Progress" : "Absent";
                 const sc = {
-                  Complete: { color: "#08BD80", bg: "rgba(8,189,128,0.08)", label: "✓ Complete" },
-                  "In Progress": { color: "#F59E0B", bg: "rgba(245,158,11,0.08)", label: "● In Progress" },
-                  Absent: { color: "#FB923C", bg: "rgba(251,146,60,0.08)", label: "○ Absent" },
-                }[status] ?? { color: "#FB923C", bg: "rgba(251,146,60,0.08)", label: "Absent" };
+                  Complete: { color: "#2F9467", bg: "rgba(47,148,103,0.08)", label: "✓ Complete" },
+                  "In Progress": { color: "#D9A030", bg: "rgba(245,158,11,0.08)", label: "● In Progress" },
+                  Absent: { color: "#E07B5C", bg: "rgba(251,146,60,0.08)", label: "○ Absent" },
+                }[status] ?? { color: "#E07B5C", bg: "rgba(251,146,60,0.08)", label: "Absent" };
                 return (
                   <tr key={s.student.id} style={{ borderTop: "1px solid var(--admin-card-border)", transition: "background 0.1s" }}
                     onMouseEnter={e => (e.currentTarget.style.background = "var(--admin-input-bg)")}
@@ -652,8 +595,8 @@ export default function DashboardPage() {
                     <td style={{ padding: "11px 18px" }}>
                       <span style={{ background: batchColor(s.student.batch, batchNames.slice(1)), color: "#fff", borderRadius: 100, padding: "3px 10px", fontSize: 10, fontWeight: 700, display: "inline-block" }}>{s.student.batch || "—"}</span>
                     </td>
-                    <td style={{ padding: "11px 18px", color: s.punchIn ? "#08BD80" : "var(--admin-text-faint)", fontWeight: s.punchIn ? 600 : 400 }}>{s.punchIn ?? "—"}</td>
-                    <td style={{ padding: "11px 18px", color: s.punchOut ? "#3B82F6" : "var(--admin-text-faint)", fontWeight: s.punchOut ? 600 : 400 }}>{s.punchOut ?? "—"}</td>
+                    <td style={{ padding: "11px 18px", color: s.punchIn ? "#2F9467" : "var(--admin-text-faint)", fontWeight: s.punchIn ? 600 : 400 }}>{s.punchIn ?? "—"}</td>
+                    <td style={{ padding: "11px 18px", color: s.punchOut ? "#5B83E0" : "var(--admin-text-faint)", fontWeight: s.punchOut ? 600 : 400 }}>{s.punchOut ?? "—"}</td>
                     <td style={{ padding: "11px 18px" }}>
                       <span style={{ background: sc.bg, color: sc.color, borderRadius: 100, padding: "3px 10px", fontSize: 11, fontWeight: 700 }}>{sc.label}</span>
                     </td>

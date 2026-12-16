@@ -70,7 +70,7 @@
   --admin-card-border: rgba(255, 255, 255, .07);
   --admin-input-bg: rgba(255, 255, 255, .045);
   --admin-input-border: rgba(255, 255, 255, .11);
-  --admin-accent: #7ED6A7;
+  --admin-accent: #2F9A6A;
   --admin-accent-soft: rgba(126, 214, 167, .14);
   --admin-accent-2: #A9B9FF;
   --admin-glass-bg: rgba(20, 25, 36, .72);
@@ -387,3 +387,38 @@
 .kap-year { padding: 4px 12px 2px; }
 .kap-year select { border-radius: 999px !important; padding: 8px 12px !important; border: 0 !important; background: rgba(255, 255, 255, .62) !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .95), 0 0 0 1px var(--kap-hair); }
 .dark .kap-year select { background: rgba(255, 255, 255, .06) !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); }
+
+/* Login: floating pastel orbs behind a frosted white card. */
+.kap-login { align-items: center; justify-content: center; padding: 16px; overflow: hidden; }
+.kap-orb { position: fixed; border-radius: 50%; filter: blur(60px); opacity: .75; z-index: -1; pointer-events: none; animation: kapOrb 16s ease-in-out infinite alternate; }
+.kap-orb.o1 { width: 420px; height: 420px; left: 8%; top: 6%; background: #BFE3C8; }
+.kap-orb.o2 { width: 360px; height: 360px; right: 10%; top: 14%; background: #F8DDA8; animation-duration: 14s; }
+.kap-orb.o3 { width: 460px; height: 460px; right: 18%; bottom: -6%; background: #C6D6F7; animation-duration: 18s; }
+.kap-orb.o4 { width: 320px; height: 320px; left: 18%; bottom: 4%; background: #DCCFF6; animation-duration: 12s; }
+.dark .kap-orb { opacity: .18; }
+@keyframes kapOrb { to { transform: translate3d(40px, -30px, 0) scale(1.08); } }
+.kap-login-card {
+  width: 100%; max-width: 400px; padding: 34px 32px 26px; border-radius: 30px;
+  background: rgba(255, 255, 255, .62); background-image: var(--kap-top);
+  -webkit-backdrop-filter: blur(26px) saturate(1.7); backdrop-filter: blur(26px) saturate(1.7);
+  box-shadow: var(--kap-card-sh);
+}
+.dark .kap-login-card { background: rgba(20, 25, 36, .72); }
+.kap-login-h { margin: 22px 0 4px; font-size: 30px; font-weight: 800; letter-spacing: -.03em; color: var(--admin-text); }
+.kap-login-sub { margin: 0 0 22px; font-size: 14px; color: var(--admin-text-muted); }
+.kap-login-form { display: flex; flex-direction: column; gap: 14px; }
+.kap-field span { display: block; font-size: 13px; font-weight: 700; color: var(--admin-text); margin-bottom: 6px; }
+.kap-field input {
+  width: 100%; box-sizing: border-box; padding: 12px 16px; border-radius: 16px; border: 0; outline: none;
+  font-size: 14.5px; color: var(--admin-text); background: rgba(255, 255, 255, .75);
+  box-shadow: inset 0 0 0 1px var(--admin-input-border); transition: box-shadow .25s ease, background-color .25s ease;
+}
+.dark .kap-field input { background: rgba(255, 255, 255, .05); }
+.kap-field input:focus { box-shadow: inset 0 0 0 2px var(--admin-accent); background: #fff; }
+.dark .kap-field input:focus { background: rgba(255, 255, 255, .08); }
+.kap-field input[aria-invalid="true"] { box-shadow: inset 0 0 0 2px var(--kap-late); }
+.kap-login-err { font-size: 13px; font-weight: 600; color: var(--kap-late); background: var(--kap-latebg); padding: 8px 12px; border-radius: 12px; }
+.kap-login-go { justify-content: center; padding: 13px 18px; font-size: 14.5px; margin-top: 4px; }
+.kap-login-go:disabled { opacity: .6; cursor: default; }
+.kap-login-note { margin: 4px 0 0; font-size: 12px; color: var(--admin-text-faint); text-align: center; }
+.kap-admin .kap-field input:focus-visible { outline: none; }

@@ -7,10 +7,10 @@ import { drawIdCard, idCardFileName, type IdCardStudent } from "@/lib/id-card";
 
 type Student = IdCardStudent;
 
-const BATCH_COLORS = ["#0064E0", "#6441D2", "#059669", "#D97706", "#0891B2", "#DC2626"];
+const BATCH_COLORS = ["#4A73C9", "#7A62C9", "#2F8A57", "#B07A10", "#2E8FA5", "#C0492C"];
 function batchColor(batchName: string, allBatches: string[]) {
   const idx = allBatches.indexOf(batchName);
-  return BATCH_COLORS[idx % BATCH_COLORS.length] ?? "#0064E0";
+  return BATCH_COLORS[idx % BATCH_COLORS.length] ?? "#4A73C9";
 }
 
 function QRCard({ student, allBatches }: { student: Student; allBatches: string[] }) {
@@ -187,7 +187,7 @@ export default function QRCodesPage() {
           <button
             onClick={downloadAll}
             disabled={filtered.length === 0}
-            style={{ display: "flex", alignItems: "center", gap: 6, padding: "9px 18px", border: "none", borderRadius: 100, background: filtered.length === 0 ? "var(--admin-input-bg)" : "#0064E0", color: filtered.length === 0 ? "var(--admin-text-faint)" : "#fff", fontSize: 13, fontWeight: 500, cursor: filtered.length === 0 ? "not-allowed" : "pointer" }}
+            style={{ display: "flex", alignItems: "center", gap: 6, padding: "9px 18px", border: "none", borderRadius: 100, background: filtered.length === 0 ? "var(--admin-input-bg)" : "#4A73C9", color: filtered.length === 0 ? "var(--admin-text-faint)" : "#fff", fontSize: 13, fontWeight: 500, cursor: filtered.length === 0 ? "not-allowed" : "pointer" }}
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
@@ -224,7 +224,7 @@ export default function QRCodesPage() {
           {batches.map(b => (
             <button key={b} onClick={() => setBatch(b)} style={{
               padding: "6px 16px", borderRadius: 100, border: "none",
-              background: batch === b ? "#0064E0" : "var(--admin-input-bg)",
+              background: batch === b ? "#4A73C9" : "var(--admin-input-bg)",
               color: batch === b ? "#fff" : "var(--admin-text-muted)",
               fontSize: 12, fontWeight: 600, cursor: "pointer",
               transition: "all 0.15s",
