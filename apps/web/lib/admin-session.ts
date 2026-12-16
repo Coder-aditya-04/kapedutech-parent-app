@@ -1,121 +1,136 @@
-// Signed admin session cookie. Uses Web Crypto so it runs in both the
-// middleware (edge) and route handlers (node).
+// Signed admin session cookie, one login per person.
 //
-// Cookie value: "v2.<expiresAtMs>.<role>.<base64url name>.<hex hmac>"
+// Cookie value: "v3.<expiresAtMs>.<userId>.<version>.<hex hmac>"
 //
-// The HMAC also covers a fingerprint of the password that was used to sign
-// in. So when ADMIN_PASSWORD (or ADMIN_OWNER_PASSWORD) is changed on Vercel
-// and the app redeploys, every session made with the old password stops
-// working at once, and everyone has to sign in again with the new one.
+// - Staff/owner accounts live in the AdminUser table. <version> is the
+//   user's sessionVersion; disabling a user or resetting their password bumps
+//   it, which signs them out everywhere.
+// - Break-glass owner: username "owner" + the ADMIN_OWNER_PASSWORD env var
+//   (userId "owner"). <version> is a fingerprint of that password, so
+//   changing it on Vercel and redeploying signs that login out everywhere.
 //
-// Roles:
-//  - "owner": signed in with ADMIN_OWNER_PASSWORD. Can see Login history.
-//  - "staff": signed in with the shared ADMIN_PASSWORD.
+// Runs in proxy.ts (Node runtime in Next 16) and in route handlers.
+import { createHmac, timingSafeEqual } from "node:crypto";
+import type { NextRequest } from "next/server";
+import { prisma } from "@/lib/prisma";
 
 export const ADMIN_COOKIE = "kap_admin";
 export const ADMIN_SESSION_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
+export const ENV_OWNER_ID = "owner";
 
 export type AdminRole = "owner" | "staff";
-export type AdminSession = { role: AdminRole; name: string; expiresAt: number };
+export type AdminSession = { userId: string; role: AdminRole; name: string; username: string; expiresAt: number };
 
 function sessionSecret(): string | null {
   return process.env["ADMIN_SESSION_SECRET"] ?? process.env["ADMIN_SECRET"] ?? null;
 }
 
-function passwordFor(role: AdminRole): string | null {
-  const v = role === "owner" ? process.env["ADMIN_OWNER_PASSWORD"] : process.env["ADMIN_PASSWORD"];
-  return v ? v : null;
-}
-
-async function hmac(secret: string, data: string): Promise<string> {
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"]
-  );
-  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(data));
-  return Array.from(new Uint8Array(sig), b => b.toString(16).padStart(2, "0")).join("");
+function hmac(secret: string, data: string): string {
+  return createHmac("sha256", secret).update(data).digest("hex");
 }
 
 function safeEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
 }
 
-function toB64Url(s: string): string {
-  const bytes = new TextEncoder().encode(s);
-  let bin = "";
-  for (const b of bytes) bin += String.fromCharCode(b);
-  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+export function envOwnerPassword(): string | null {
+  return process.env["ADMIN_OWNER_PASSWORD"] || null;
 }
 
-function fromB64Url(s: string): string | null {
-  try {
-    const bin = atob(s.replace(/-/g, "+").replace(/_/g, "/"));
-    return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)));
-  } catch {
-    return null;
-  }
+function envOwnerVersion(secret: string): string | null {
+  const pw = envOwnerPassword();
+  return pw ? hmac(secret, `pw|${pw}`).slice(0, 16) : null;
 }
 
-/** Cleans the name typed at sign-in: trimmed, single spaces, at most 40 chars. */
-export function cleanAdminName(raw: unknown): string {
-  return typeof raw === "string" ? raw.replace(/\s+/g, " ").trim().slice(0, 40) : "";
+export function adminLoginConfigured(): boolean {
+  return !!sessionSecret();
 }
 
-async function signature(secret: string, exp: string, role: AdminRole, nameB64: string): Promise<string | null> {
-  const pw = passwordFor(role);
-  if (!pw) return null;
-  // The password itself never goes in the cookie, only into the HMAC input.
-  return hmac(secret, `v2|${exp}|${role}|${nameB64}|${await hmac(secret, `pw|${pw}`)}`);
-}
-
-export async function createAdminSession(
-  role: AdminRole,
-  name: string
-): Promise<{ value: string; expires: Date } | null> {
+export function createAdminSession(userId: string, version: string | number): { value: string; expires: Date } | null {
   const secret = sessionSecret();
-  if (!secret) return null;
-  const expiresAt = Date.now() + ADMIN_SESSION_TTL_MS;
-  const nameB64 = toB64Url(name);
-  const sig = await signature(secret, String(expiresAt), role, nameB64);
-  if (!sig) return null;
-  return { value: `v2.${expiresAt}.${role}.${nameB64}.${sig}`, expires: new Date(expiresAt) };
+  if (!secret || !/^[A-Za-z0-9_-]+$/.test(userId)) return null;
+  const ver = userId === ENV_OWNER_ID ? envOwnerVersion(secret) : String(version);
+  if (!ver) return null;
+  const exp = String(Date.now() + ADMIN_SESSION_TTL_MS);
+  return {
+    value: `v3.${exp}.${userId}.${ver}.${hmac(secret, `v3|${exp}|${userId}|${ver}`)}`,
+    expires: new Date(Number(exp)),
+  };
+}
+
+// Short cache so each admin API call does not hit the database for the user.
+// A disabled user or reset password takes effect within CACHE_MS everywhere
+// (immediately on the instance that made the change).
+const CACHE_MS = 30_000;
+type CachedUser = { name: string; username: string; role: AdminRole; active: boolean; sessionVersion: number };
+const userCache = new Map<string, { at: number; user: CachedUser | null }>();
+
+export function forgetCachedAdminUser(userId: string) {
+  userCache.delete(userId);
+}
+
+async function loadUser(userId: string): Promise<CachedUser | null> {
+  const hit = userCache.get(userId);
+  if (hit && Date.now() - hit.at < CACHE_MS) return hit.user;
+  let user: CachedUser | null = null;
+  try {
+    const u = await prisma.adminUser.findUnique({
+      where: { id: userId },
+      select: { name: true, username: true, role: true, active: true, sessionVersion: true },
+    });
+    if (u) user = { ...u, role: u.role === "owner" ? "owner" : "staff" };
+  } catch (err) {
+    console.error("[admin-session] user lookup failed", err);
+    return null; // do not cache failures
+  }
+  userCache.set(userId, { at: Date.now(), user });
+  return user;
 }
 
 export async function readAdminSession(value: string | undefined | null): Promise<AdminSession | null> {
   const secret = sessionSecret();
   if (!secret || !value) return null;
   const parts = value.split(".");
-  if (parts.length !== 5 || parts[0] !== "v2") return null;
-  const [, exp, role, nameB64, sig] = parts as [string, string, string, string, string];
+  if (parts.length !== 5 || parts[0] !== "v3") return null;
+  const [, exp, userId, ver, sig] = parts as [string, string, string, string, string];
   if (!/^\d+$/.test(exp) || Number(exp) < Date.now()) return null;
-  if (role !== "owner" && role !== "staff") return null;
-  const expected = await signature(secret, exp, role, nameB64);
-  if (!expected || !safeEqual(sig, expected)) return null;
-  const name = fromB64Url(nameB64);
-  if (name === null) return null;
-  return { role, name, expiresAt: Number(exp) };
+  if (!safeEqual(sig, hmac(secret, `v3|${exp}|${userId}|${ver}`))) return null;
+
+  if (userId === ENV_OWNER_ID) {
+    const current = envOwnerVersion(secret);
+    if (!current || !safeEqual(ver, current)) return null;
+    return { userId, role: "owner", name: "Owner", username: "owner", expiresAt: Number(exp) };
+  }
+
+  const user = await loadUser(userId);
+  if (!user || !user.active || String(user.sessionVersion) !== ver) return null;
+  return { userId, role: user.role, name: user.name, username: user.username, expiresAt: Number(exp) };
 }
 
 export async function verifyAdminSession(value: string | undefined | null): Promise<boolean> {
   return (await readAdminSession(value)) !== null;
 }
 
-/** Which role a password unlocks, or null if it matches neither. */
-export function roleForPassword(password: string): AdminRole | null {
-  const owner = passwordFor("owner");
-  if (owner && safeEqual(password, owner)) return "owner";
-  const staff = passwordFor("staff");
-  if (staff && safeEqual(password, staff)) return "staff";
-  return null;
+export function sessionFromRequest(request: NextRequest): Promise<AdminSession | null> {
+  return readAdminSession(request.cookies.get(ADMIN_COOKIE)?.value);
 }
 
-/** @deprecated kept for callers that only need a yes/no. */
-export function checkAdminPassword(password: string): boolean {
-  return roleForPassword(password) !== null;
+/** Owner-only guard for route handlers: the session, or a 403 response. */
+export async function requireOwner(request: NextRequest): Promise<AdminSession | Response> {
+  const s = await sessionFromRequest(request);
+  if (s?.role !== "owner") return Response.json({ message: "Only an owner login can do this." }, { status: 403 });
+  return s;
+}
+
+/** Usernames: lowercase letters, digits, dot, dash, underscore; 3-30 chars. */
+export function cleanUsername(raw: unknown): string {
+  return typeof raw === "string" ? raw.trim().toLowerCase() : "";
+}
+export function validUsername(u: string): boolean {
+  return /^[a-z0-9._-]{3,30}$/.test(u) && u !== ENV_OWNER_ID;
+}
+export function cleanAdminName(raw: unknown): string {
+  return typeof raw === "string" ? raw.replace(/\s+/g, " ").trim().slice(0, 40) : "";
 }

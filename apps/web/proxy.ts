@@ -9,7 +9,7 @@ import { ADMIN_COOKIE, readAdminSession } from "@/lib/admin-session";
 //  - a server-to-server caller sends the real x-admin-secret header.
 // Only after one of those checks passes do we attach x-admin-secret for the
 // route handlers' own requireAdmin() check.
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const secret = process.env["ADMIN_SECRET"];
   const session = await readAdminSession(request.cookies.get(ADMIN_COOKIE)?.value);
@@ -35,8 +35,8 @@ export async function middleware(request: NextRequest) {
   if (!session) {
     return NextResponse.redirect(new URL("/admin", request.url));
   }
-  // Login history is for the owner only.
-  if (pathname.startsWith("/admin/activity") && session.role !== "owner") {
+  // Login history and Users are for owner logins only.
+  if ((pathname.startsWith("/admin/activity") || pathname.startsWith("/admin/users")) && session.role !== "owner") {
     return NextResponse.redirect(new URL("/admin/dashboard", request.url));
   }
   return NextResponse.next();
