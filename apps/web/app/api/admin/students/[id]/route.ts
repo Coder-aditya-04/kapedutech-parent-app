@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
+import { auditAdmin } from "@/lib/admin-audit";
 
 export async function GET(
   request: NextRequest,
@@ -80,6 +81,7 @@ export async function PUT(
       include: { parent: true },
     });
 
+    await auditAdmin(request, "student.update", id, { name, enrollmentNo, batch, center });
     return Response.json(updated);
   } catch (e) {
     console.error("[admin-student-update]", e);
@@ -106,6 +108,7 @@ export async function DELETE(
     const remaining = await prisma.student.count({ where: { parentId: student.parentId } });
     if (remaining === 0) await prisma.parent.delete({ where: { id: student.parentId } }).catch(() => {});
 
+    await auditAdmin(request, "student.delete", id);
     return Response.json({ message: "Student deleted" });
   } catch (e) {
     console.error("[admin-student-delete]", e);

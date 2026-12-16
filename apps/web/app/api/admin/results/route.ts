@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
+import { auditAdmin } from "@/lib/admin-audit";
 import { sendBatchPushNotifications } from "@/lib/notifications";
 
 export async function POST(request: NextRequest) {
@@ -70,6 +71,7 @@ export async function POST(request: NextRequest) {
       return sendBatchPushNotifications(messages);
     }).catch(err => console.error("[Results] Notification error:", err));
 
+    await auditAdmin(request, "results.upload", `${testName} (${testDate})`, { rows: results.length });
     return Response.json({ message: `${results.length} results uploaded.` }, { status: 201 });
   } catch (e) {
     console.error("[admin-results-upload]", e);

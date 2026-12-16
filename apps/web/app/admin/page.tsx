@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 
 export default function AdminLoginPage() {
+  const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -23,7 +24,7 @@ export default function AdminLoginPage() {
       const res = await fetch("/api/auth/admin/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password }),
+        body: JSON.stringify({ name, password }),
       });
       if (res.ok) {
         localStorage.setItem("admin_auth", "true");
@@ -76,6 +77,36 @@ export default function AdminLoginPage() {
           <form onSubmit={handleLogin} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <div>
               <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#1C2B33", marginBottom: 6 }}>
+                Your name
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. Priya (Counsellor)"
+                value={name}
+                onChange={e => { setName(e.target.value); setError(""); }}
+                required
+                minLength={2}
+                maxLength={40}
+                autoFocus
+                autoComplete="name"
+                style={{
+                  width: "100%",
+                  padding: "10px 14px",
+                  border: "1px solid #CED0D4",
+                  borderRadius: 8,
+                  fontSize: 14,
+                  boxSizing: "border-box",
+                  outline: "none",
+                  color: "#1C2B33",
+                  background: "#fff",
+                }}
+              />
+              <div style={{ fontSize: 11, color: "#8595A4", marginTop: 6 }}>
+                Every sign-in and change is recorded with this name.
+              </div>
+            </div>
+            <div>
+              <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#1C2B33", marginBottom: 6 }}>
                 Admin Password
               </label>
               <input
@@ -84,7 +115,6 @@ export default function AdminLoginPage() {
                 value={password}
                 onChange={e => { setPassword(e.target.value); setError(""); }}
                 required
-                autoFocus
                 style={{
                   width: "100%",
                   padding: "10px 14px",

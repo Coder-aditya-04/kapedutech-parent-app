@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
+import { auditAdmin } from "@/lib/admin-audit";
 import { sendBatchPushNotifications } from "@/lib/notifications";
 
 const WORKING_DAY_THRESHOLD = 0.15;
@@ -95,6 +96,7 @@ export async function POST(request: NextRequest) {
   try {
     const center = request.nextUrl.searchParams.get("center") ?? undefined;
     const result = await sendAbsentAlerts(center);
+    await auditAdmin(request, "notify.absent_alert");
     return Response.json({ success: true, ...result });
   } catch (e) {
     console.error("[absent-alert]", e);

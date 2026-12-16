@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { ADMIN_COOKIE, verifyAdminSession } from "@/lib/admin-session";
+import { ADMIN_COOKIE, readAdminSession } from "@/lib/admin-session";
 
 // Gate for the admin portal and admin API.
 //
@@ -12,7 +12,8 @@ import { ADMIN_COOKIE, verifyAdminSession } from "@/lib/admin-session";
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const secret = process.env["ADMIN_SECRET"];
-  const hasSession = await verifyAdminSession(request.cookies.get(ADMIN_COOKIE)?.value);
+  const session = await readAdminSession(request.cookies.get(ADMIN_COOKIE)?.value);
+  const hasSession = session !== null;
 
   if (pathname.startsWith("/api/admin")) {
     const sentSecret = request.headers.get("x-admin-secret");
@@ -31,8 +32,12 @@ export async function middleware(request: NextRequest) {
   if (pathname === "/admin") {
     return hasSession ? NextResponse.redirect(new URL("/admin/dashboard", request.url)) : NextResponse.next();
   }
-  if (!hasSession) {
+  if (!session) {
     return NextResponse.redirect(new URL("/admin", request.url));
+  }
+  // Login history is for the owner only.
+  if (pathname.startsWith("/admin/activity") && session.role !== "owner") {
+    return NextResponse.redirect(new URL("/admin/dashboard", request.url));
   }
   return NextResponse.next();
 }

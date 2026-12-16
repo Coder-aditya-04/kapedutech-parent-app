@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
+import { auditAdmin } from "@/lib/admin-audit";
 
 export async function POST(request: NextRequest) {
   const denied = requireAdmin(request);
@@ -28,6 +29,7 @@ export async function POST(request: NextRequest) {
       if (remaining === 0) await prisma.parent.delete({ where: { id: parentId } }).catch(() => {});
     }
 
+    await auditAdmin(request, "student.bulk_delete", "", { count, ids: ids.slice(0, 200) });
     return Response.json({ message: `Deleted ${count} students`, count });
   } catch (e) {
     console.error("[admin-students-bulk-delete]", e);

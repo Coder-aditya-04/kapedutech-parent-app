@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
+import { auditAdmin } from "@/lib/admin-audit";
 
 function str(v: unknown): string | undefined { return typeof v === "string" ? v : undefined; }
 
@@ -71,6 +72,7 @@ export async function POST(request: NextRequest) {
       include: { parent: true },
     });
 
+    await auditAdmin(request, "student.create", updated.id, { name, enrollmentNo, batch, center });
     return Response.json(updated, { status: 201 });
   } catch (e) {
     console.error("[admin-students-create]", e);
