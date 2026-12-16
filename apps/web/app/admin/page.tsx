@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 
 export default function AdminLoginPage() {
-  const [name, setName] = useState("");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -24,7 +24,7 @@ export default function AdminLoginPage() {
       const res = await fetch("/api/auth/admin/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, password }),
+        body: JSON.stringify({ username, password }),
       });
       if (res.ok) {
         localStorage.setItem("admin_auth", "true");
@@ -32,7 +32,7 @@ export default function AdminLoginPage() {
         return;
       }
       const data = await res.json().catch(() => ({})) as { message?: string };
-      setError(data.message ?? "Incorrect password. Please try again.");
+      setError(data.message ?? "Wrong username or password.");
     } catch {
       setError("Could not reach the server. Please try again.");
     }
@@ -77,18 +77,18 @@ export default function AdminLoginPage() {
           <form onSubmit={handleLogin} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <div>
               <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#1C2B33", marginBottom: 6 }}>
-                Your name
+                Username
               </label>
               <input
                 type="text"
-                placeholder="e.g. Priya (Counsellor)"
-                value={name}
-                onChange={e => { setName(e.target.value); setError(""); }}
+                placeholder="Your username"
+                value={username}
+                onChange={e => { setUsername(e.target.value); setError(""); }}
                 required
-                minLength={2}
-                maxLength={40}
+                maxLength={30}
                 autoFocus
-                autoComplete="name"
+                autoCapitalize="none"
+                autoComplete="username"
                 style={{
                   width: "100%",
                   padding: "10px 14px",
@@ -102,16 +102,17 @@ export default function AdminLoginPage() {
                 }}
               />
               <div style={{ fontSize: 11, color: "#8595A4", marginTop: 6 }}>
-                Every sign-in and change is recorded with this name.
+                Each person has their own login. Every sign-in and change is recorded.
               </div>
             </div>
             <div>
               <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#1C2B33", marginBottom: 6 }}>
-                Admin Password
+                Password
               </label>
               <input
                 type="password"
-                placeholder="Enter admin password"
+                placeholder="Your password"
+                autoComplete="current-password"
                 value={password}
                 onChange={e => { setPassword(e.target.value); setError(""); }}
                 required

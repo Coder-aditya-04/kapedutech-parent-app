@@ -1,62 +1,80 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const create = vi.fn();
-const count = vi.fn();
+const auditCreate = vi.fn();
+const auditCount = vi.fn();
+const userFind = vi.fn();
+const userUpdate = vi.fn();
 vi.mock("@/lib/prisma", () => ({
-  prisma: { adminAuditLog: { create: (...a: unknown[]) => create(...a), count: (...a: unknown[]) => count(...a) } },
+  prisma: {
+    adminAuditLog: { create: (...a: unknown[]) => auditCreate(...a), count: (...a: unknown[]) => auditCount(...a) },
+    adminUser: { findUnique: (...a: unknown[]) => userFind(...a), update: (...a: unknown[]) => userUpdate(...a) },
+  },
 }));
 
-import { createAdminSession, readAdminSession, roleForPassword, ADMIN_COOKIE } from "@/lib/admin-session";
+import { ADMIN_COOKIE, createAdminSession, forgetCachedAdminUser, readAdminSession, validUsername } from "@/lib/admin-session";
+import { hashPassword, verifyPassword } from "@/lib/admin-password";
 import { POST as login } from "@/app/api/auth/admin/login/route";
 import { req } from "./helpers";
 
+const priya = { id: "u1", name: "Priya", username: "priya", role: "staff", active: true, sessionVersion: 3 };
+
 beforeEach(() => {
-  process.env["ADMIN_PASSWORD"] = "staff-pass";
   process.env["ADMIN_OWNER_PASSWORD"] = "owner-pass";
-  create.mockReset().mockResolvedValue({});
-  count.mockReset().mockResolvedValue(0);
+  auditCreate.mockReset().mockResolvedValue({});
+  auditCount.mockReset().mockResolvedValue(0);
+  userFind.mockReset();
+  userUpdate.mockReset().mockResolvedValue({});
+  forgetCachedAdminUser("u1");
+});
+
+describe("passwords", () => {
+  it("hashes and checks", async () => {
+    const h = await hashPassword("s3cret-pass");
+    expect(h).not.toContain("s3cret-pass");
+    expect(await verifyPassword("s3cret-pass", h)).toBe(true);
+    expect(await verifyPassword("wrong-pass", h)).toBe(false);
+  });
 });
 
 describe("admin session cookie", () => {
-  it("round-trips the name and role", async () => {
-    const s = await createAdminSession("staff", "Priya (Counsellor)");
-    expect(await readAdminSession(s!.value)).toMatchObject({ role: "staff", name: "Priya (Counsellor)" });
+  it("reads a user session from the database", async () => {
+    userFind.mockResolvedValue(priya);
+    const s = createAdminSession("u1", 3)!;
+    expect(await readAdminSession(s.value)).toMatchObject({ userId: "u1", name: "Priya", role: "staff" });
   });
 
-  it("stops working when the staff password is changed", async () => {
-    const s = await createAdminSession("staff", "Priya");
-    process.env["ADMIN_PASSWORD"] = "new-staff-pass";
-    expect(await readAdminSession(s!.value)).toBeNull();
+  it("stops working when the user is disabled", async () => {
+    userFind.mockResolvedValue({ ...priya, active: false });
+    expect(await readAdminSession(createAdminSession("u1", 3)!.value)).toBeNull();
   });
 
-  it("owner sessions survive a staff password change but not an owner one", async () => {
-    const s = await createAdminSession("owner", "Aditya");
-    process.env["ADMIN_PASSWORD"] = "new-staff-pass";
-    expect(await readAdminSession(s!.value)).not.toBeNull();
-    process.env["ADMIN_OWNER_PASSWORD"] = "new-owner-pass";
-    expect(await readAdminSession(s!.value)).toBeNull();
+  it("stops working after a password reset (sessionVersion bumped)", async () => {
+    userFind.mockResolvedValue({ ...priya, sessionVersion: 4 });
+    expect(await readAdminSession(createAdminSession("u1", 3)!.value)).toBeNull();
   });
 
-  it("rejects a cookie whose role or name was edited", async () => {
-    const s = (await createAdminSession("staff", "Priya"))!.value.split(".");
-    expect(await readAdminSession([s[0], s[1], "owner", s[3], s[4]].join("."))).toBeNull();
-    expect(await readAdminSession([s[0], s[1], s[2], "QWRpdHlh", s[4]].join("."))).toBeNull();
+  it("rejects an edited cookie", async () => {
+    userFind.mockResolvedValue({ ...priya, role: "owner", id: "u2" });
+    const p = createAdminSession("u1", 3)!.value.split(".");
+    expect(await readAdminSession([p[0], p[1], "u2", p[3], p[4]].join("."))).toBeNull();
   });
 
-  it("rejects the old pre-v2 cookie format", async () => {
+  it("rejects older cookie formats", async () => {
     expect(await readAdminSession(`${Date.now() + 100000}.abcdef`)).toBeNull();
+    expect(await readAdminSession(`v2.${Date.now() + 100000}.staff.UHJpeWE.abcdef`)).toBeNull();
   });
 
-  it("maps passwords to roles", () => {
-    expect(roleForPassword("owner-pass")).toBe("owner");
-    expect(roleForPassword("staff-pass")).toBe("staff");
-    expect(roleForPassword("nope")).toBeNull();
+  it("env owner login stops working when ADMIN_OWNER_PASSWORD changes", async () => {
+    const s = createAdminSession("owner", 0)!;
+    expect(await readAdminSession(s.value)).toMatchObject({ role: "owner" });
+    process.env["ADMIN_OWNER_PASSWORD"] = "new-owner-pass";
+    expect(await readAdminSession(s.value)).toBeNull();
   });
 
-  it("has no owner role when ADMIN_OWNER_PASSWORD is not set", () => {
-    delete process.env["ADMIN_OWNER_PASSWORD"];
-    expect(roleForPassword("")).toBeNull();
-    expect(roleForPassword("owner-pass")).toBeNull();
+  it("reserves the owner username", () => {
+    expect(validUsername("owner")).toBe(false);
+    expect(validUsername("priya.cr")).toBe(true);
+    expect(validUsername("Pr")).toBe(false);
   });
 });
 
@@ -68,34 +86,44 @@ const loginReq = (body: object, ip = "1.2.3.4") =>
   });
 
 describe("admin login route", () => {
-  it("needs a name", async () => {
-    const res = await login(loginReq({ password: "staff-pass" }));
-    expect(res.status).toBe(400);
-  });
-
-  it("records a good sign-in with name, role, IP and device, and sets the cookie", async () => {
-    const res = await login(loginReq({ name: " Priya ", password: "staff-pass" }));
+  it("signs a user in and records name, IP and device", async () => {
+    userFind.mockResolvedValue({ ...priya, passwordHash: await hashPassword("priya-pass") });
+    const res = await login(loginReq({ username: " Priya ", password: "priya-pass" }));
     expect(res.status).toBe(200);
-    expect(res.headers.get("set-cookie")).toContain(`${ADMIN_COOKIE}=v2.`);
-    expect(create).toHaveBeenCalledWith({ data: expect.objectContaining({ action: "login", actorName: "Priya", role: "staff", ip: "1.2.3.4", userAgent: expect.stringContaining("Android") }) });
+    expect(res.headers.get("set-cookie")).toContain(`${ADMIN_COOKIE}=v3.`);
+    expect(auditCreate).toHaveBeenCalledWith({ data: expect.objectContaining({ action: "login", actorId: "u1", actorName: "Priya", ip: "1.2.3.4", userAgent: expect.stringContaining("Android") }) });
   });
 
-  it("records a wrong password", async () => {
-    const res = await login(loginReq({ name: "Someone", password: "guess" }));
+  it("refuses a disabled user", async () => {
+    userFind.mockResolvedValue({ ...priya, active: false, passwordHash: await hashPassword("priya-pass") });
+    const res = await login(loginReq({ username: "priya", password: "priya-pass" }));
     expect(res.status).toBe(401);
-    expect(create).toHaveBeenCalledWith({ data: expect.objectContaining({ action: "login_failed", actorName: "Someone" }) });
   });
 
-  it("blocks an IP after 5 wrong passwords in 15 minutes", async () => {
-    count.mockResolvedValue(5);
-    const res = await login(loginReq({ name: "Someone", password: "staff-pass" }));
+  it("records a wrong password against the username", async () => {
+    userFind.mockResolvedValue({ ...priya, passwordHash: await hashPassword("priya-pass") });
+    const res = await login(loginReq({ username: "priya", password: "guess" }));
+    expect(res.status).toBe(401);
+    expect(auditCreate).toHaveBeenCalledWith({ data: expect.objectContaining({ action: "login_failed", target: "user:priya" }) });
+  });
+
+  it("the old shared password no longer works", async () => {
+    process.env["ADMIN_PASSWORD"] = "shared";
+    userFind.mockResolvedValue(null);
+    const res = await login(loginReq({ username: "anyone", password: "shared" }));
+    expect(res.status).toBe(401);
+  });
+
+  it("blocks after 5 wrong passwords from one IP", async () => {
+    auditCount.mockResolvedValue(5);
+    const res = await login(loginReq({ username: "owner", password: "owner-pass" }));
     expect(res.status).toBe(429);
   });
 
-  it("still signs in if the history table is missing", async () => {
-    create.mockRejectedValue(new Error("relation does not exist"));
-    count.mockRejectedValue(new Error("relation does not exist"));
-    const res = await login(loginReq({ name: "Aditya", password: "owner-pass" }));
+  it("owner can sign in with ADMIN_OWNER_PASSWORD even before the tables exist", async () => {
+    auditCreate.mockRejectedValue(new Error("relation does not exist"));
+    auditCount.mockRejectedValue(new Error("relation does not exist"));
+    const res = await login(loginReq({ username: "owner", password: "owner-pass" }));
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ role: "owner" });
   });

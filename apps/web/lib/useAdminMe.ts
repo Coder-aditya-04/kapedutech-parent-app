@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 
-export type AdminMe = { name: string; role: "owner" | "staff" };
+export type AdminMe = { id: string; name: string; username: string; role: "owner" | "staff" };
 
 let cached: Promise<AdminMe | null> | null = null;
 

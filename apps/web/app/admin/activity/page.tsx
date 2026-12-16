@@ -36,6 +36,8 @@ const ACTION_LABEL: Record<string, string> = {
   "results.delete_test": "Deleted a whole test",
   "erp.sync_run": "Ran ERP sync",
   "notify.absent_alert": "Sent absent alerts to parents",
+  "user.create": "Added a login",
+  "user.update": "Changed a login",
 };
 
 function tone(action: string): string {
@@ -62,7 +64,8 @@ function when(iso: string): string {
 function detailText(r: Row): string {
   const d = r.detail ?? {};
   const bits: string[] = [];
-  if (r.target && !(r.action.startsWith("student.") && typeof d["name"] === "string")) bits.push(r.target);
+  if (r.target && !(r.action.startsWith("student.") && typeof d["name"] === "string")) bits.push(r.target.replace(/^user:/, "username @"));
+  if (Array.isArray(d["changes"])) bits.push((d["changes"] as string[]).join(", "));
   if (typeof d["name"] === "string") bits.push(`${d["name"]}${d["enrollmentNo"] ? ` (${d["enrollmentNo"]})` : ""}`);
   if (typeof d["count"] === "number") bits.push(`${d["count"]} rows`);
   if (typeof d["rows"] === "number") bits.push(`${d["rows"]} rows`);
@@ -118,7 +121,7 @@ export default function ActivityPage() {
       <div style={{ marginBottom: 20 }}>
         <h1 style={{ fontSize: 26, fontWeight: 700, color: "var(--admin-text)", margin: 0 }}>Login history</h1>
         <p style={{ color: "var(--admin-text-muted)", marginTop: 4, fontSize: 13 }}>
-          Who signed in to the admin portal, from which device, and what they changed. Only the owner login sees this page.
+          Who signed in to the admin portal, from which device, and what they changed. Only owner logins see this page.
         </p>
       </div>
 

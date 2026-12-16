@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { ADMIN_COOKIE, readAdminSession } from "@/lib/admin-session";
+import { sessionFromRequest } from "@/lib/admin-session";
 
-// Who is signed in to the admin portal: name typed at sign-in and role.
+// Who is signed in to the admin portal.
 export async function GET(request: NextRequest) {
-  const s = await readAdminSession(request.cookies.get(ADMIN_COOKIE)?.value);
+  const s = await sessionFromRequest(request);
   if (!s) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
-  return NextResponse.json({ name: s.name, role: s.role });
+  return NextResponse.json({ id: s.userId, name: s.name, username: s.username, role: s.role });
 }
