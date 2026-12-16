@@ -108,4 +108,27 @@ describe("runErpSync", () => {
     expect(res.updated).toBe(1);
     expect(db.students.find(s => s.enrollmentNo === "110260002")!.batch).toBe("NEET Growth");
   });
+
+  it("from the 2026-27 session uses the ERP batch itself and follows ERP transfers", async () => {
+    const res = await runErpSync("test", [
+      { id: "N1", data: adm("110270001", "Kiran Pawar", "9000000011", "NEET_Conquer") },
+      { id: "N2", data: adm("110270002", "Neha Pawar", "9000000012", "neet growth") },
+    ]);
+    expect(res.created).toBe(2);
+    const batchOf = (roll: string) => db.students.find(s => s.enrollmentNo === roll)!.batch;
+    expect(batchOf("110270001")).toBe("NEET_Conquer");
+    expect(batchOf("110270002")).toBe("NEET Growth"); // same name, KAP spelling
+    expect(db.batches.map(b => b.name)).toContain("NEET_Conquer");
+    expect(db.batches.map(b => b.name)).not.toContain(HOLD_BATCH);
+
+    // Transfer done in the ERP: KAP Connect follows.
+    await runErpSync("test", [{ id: "N1", data: adm("110270001", "Kiran Pawar", "9000000011", "JEE Growth 3_NR") }]);
+    expect(batchOf("110270001")).toBe("JEE Growth 3_NR");
+  });
+
+  it("keeps the KAP Connect batch for earlier-session students even if the ERP batch changes", async () => {
+    db.students.push({ id: "s9", userId: "110260009", enrollmentNo: "110260009", name: "Om Rao", batch: "Neet Excel_NR", center: "Nashik Road", parentId: "p2", qrCode: "s9:110260009", ...blank, erpAdmissionId: "A9" });
+    await runErpSync("test", [{ id: "A9", data: adm("110260009", "Om Rao", "9000000002", "NEET_Conquer") }]);
+    expect(db.students.find(s => s.id === "s9")!.batch).toBe("Neet Excel_NR");
+  });
 });
