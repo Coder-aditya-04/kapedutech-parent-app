@@ -4,6 +4,7 @@ import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
+import YearPicker from "./YearPicker";
 import { useAdminMe, resetAdminMe } from "@/lib/useAdminMe";
 
 const NAV = [
@@ -176,6 +177,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           })}
         </nav>
 
+        {/* Academic year (Dec-Nov, like the ERP) */}
+        <div style={{ padding: "0 12px 10px" }}>
+          <YearPicker dark />
+        </div>
         {me && (
           <div style={{ margin: "0 10px 8px", padding: "8px 12px", fontSize: 11, color: "rgba(255,255,255,0.45)" }}>
             Signed in as <span style={{ color: "rgba(255,255,255,0.8)", fontWeight: 600 }}>{me.name}</span>

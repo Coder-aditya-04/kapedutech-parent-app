@@ -82,10 +82,10 @@ export default function ErpSyncBar({ onSynced }: { onSynced: () => void }) {
       </div>
       {open && problems.length > 0 && (
         <div style={{ marginTop: 10, borderTop: "1px solid var(--admin-card-border)", paddingTop: 8, maxHeight: 220, overflowY: "auto" }}>
-          {problems.map(p => (
-            <div key={p.admissionId} style={{ display: "flex", gap: 10, padding: "4px 0", color: "var(--admin-text-muted)" }}>
+          {problems.map((p, i) => (
+            <div key={`${p.admissionId}|${i}`} style={{ display: "flex", gap: 10, padding: "4px 0", color: "var(--admin-text-muted)" }}>
               <span style={{ fontFamily: "monospace", minWidth: 90 }}>{p.enrollmentNo || "—"}</span>
-              <span style={{ color: "var(--admin-text)", minWidth: 160 }}>{p.name || p.admissionId}</span>
+              <span style={{ color: "var(--admin-text)", minWidth: 160 }}>{p.name || p.admissionId || "ERP batch"}</span>
               <span>{p.reason}</span>
             </div>
           ))}

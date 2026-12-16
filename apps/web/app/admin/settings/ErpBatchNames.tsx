@@ -3,6 +3,9 @@ import { useEffect, useMemo, useState } from "react";
 
 // Settings > ERP batch names: link an ERP batch to a KAP Connect batch.
 type Row = { id: string; name: string; center: string; erpNames: string[]; students: number };
+type Waiting = { erpName: string; center: string; students: number };
+type Data = { batches: Row[]; waiting: Waiting[] };
+const HOLD_BATCH = "New from ERP";
 
 const CENTERS = ["College Road", "Nashik Road"];
 
@@ -20,6 +23,7 @@ const input: React.CSSProperties = {
 
 export default function ErpBatchNames() {
   const [rows, setRows] = useState<Row[]>([]);
+  const [waiting, setWaiting] = useState<Waiting[]>([]);
   const [center, setCenter] = useState(CENTERS[0]!);
   const [erpName, setErpName] = useState("");
   const [targetId, setTargetId] = useState("");
@@ -28,16 +32,17 @@ export default function ErpBatchNames() {
 
   async function load() {
     const r = await fetch("/api/admin/batches/erp-names");
-    if (r.ok) setRows(await r.json() as Row[]);
+    if (r.ok) { const d = await r.json() as Data; setRows(d.batches); setWaiting(d.waiting); }
   }
   useEffect(() => {
     fetch("/api/admin/batches/erp-names")
-      .then(r => (r.ok ? r.json() : []))
-      .then((j: Row[]) => setRows(j))
+      .then(r => (r.ok ? r.json() : { batches: [], waiting: [] }))
+      .then((d: Data) => { setRows(d.batches); setWaiting(d.waiting); })
       .catch(() => {});
   }, []);
 
   const here = useMemo(() => rows.filter(r => r.center === center), [rows, center]);
+  const waitingHere = useMemo(() => waiting.filter(w => w.center === center), [waiting, center]);
   const links = here.flatMap(r => r.erpNames.map(n => ({ batch: r, erpName: n })));
 
   async function link() {
@@ -51,6 +56,8 @@ export default function ErpBatchNames() {
       const to = here.find(b => b.id === targetId)?.name ?? "";
       setNote(`Linked. ${j.moved ?? 0} student(s) moved to ${to}${j.removed ? ` and the ERP batch "${erpName}" was removed` : ""}.`);
       setErpName(""); setTargetId("");
+      // Run the ERP sync now so students waiting in "New from ERP" move in.
+      await fetch("/api/admin/erp-sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => {});
       await load();
     } else setNote(j.message ?? "Could not save.");
     setBusy(false);
@@ -68,8 +75,11 @@ export default function ErpBatchNames() {
     <div style={card}>
       <div style={{ fontSize: 15, fontWeight: 700, color: "var(--admin-text)" }}>ERP batch names</div>
       <p style={{ margin: "4px 0 16px", fontSize: 12, color: "var(--admin-text-faint)", lineHeight: 1.5 }}>
-        When the ERP gives a new student a batch name, link it to your KAP Connect batch. Students already in the ERP batch
-        move into your batch, the ERP batch is removed, and new students from the ERP go straight into your batch.
+        The ERP sync never makes batches: it uses your KAP Connect batches through these links. A new student whose ERP
+        batch is not linked waits in &quot;New from ERP&quot;. From the 2026-27 session (roll numbers 11027…, 11127…) a batch
+        change in the ERP also moves the student here. Earlier students keep their batch.
+        Link the ERP batch to your KAP Connect batch: waiting students move in, any old ERP batch is emptied and removed,
+        and later students from the ERP go straight into your batch.
       </p>
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
@@ -87,12 +97,13 @@ export default function ErpBatchNames() {
         <input list="erp-batch-names" placeholder="ERP batch (e.g. NEET_Conquer)" value={erpName}
           onChange={e => setErpName(e.target.value)} style={input} />
         <datalist id="erp-batch-names">
-          {here.map(b => <option key={b.id} value={b.name}>{`${b.students} student(s)`}</option>)}
+          {waitingHere.map(w => <option key={`w|${w.erpName}`} value={w.erpName}>{`From the ERP: ${w.students} new student(s) waiting`}</option>)}
+          {here.filter(b => b.name !== HOLD_BATCH).map(b => <option key={b.id} value={b.name}>{`${b.students} student(s)`}</option>)}
         </datalist>
         <span style={{ color: "var(--admin-text-faint)", fontSize: 13 }}>→</span>
         <select value={targetId} onChange={e => setTargetId(e.target.value)} style={input}>
           <option value="">KAP Connect batch…</option>
-          {here.filter(b => b.name.toLowerCase() !== erpName.trim().toLowerCase()).map(b =>
+          {here.filter(b => b.name !== HOLD_BATCH && b.name.toLowerCase() !== erpName.trim().toLowerCase()).map(b =>
             <option key={b.id} value={b.id}>{`${b.name} (${b.students})`}</option>)}
         </select>
         <button disabled={busy || !erpName.trim() || !targetId} onClick={() => void link()}

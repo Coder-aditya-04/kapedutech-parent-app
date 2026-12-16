@@ -1,9 +1,12 @@
 "use client";
 import { useEffect, useState, useCallback } from "react";
+import Link from "next/link";
 import { usePolling } from "@/lib/usePolling";
+import { useAdminYear } from "@/lib/useAdminYear";
+import { sessionOfRoll } from "@/lib/academic-year";
 import ErpSyncBar from "../ErpSyncBar";
 
-type Student = { id: string; name: string; enrollmentNo: string; batch: string; center: string; parent: { phone: string; name: string; email?: string | null } };
+type Student = { id: string; name: string; enrollmentNo: string; batch: string; center: string; erpAdmissionId?: string | null; parent: { phone: string; name: string; email?: string | null } };
 type Batch = { id: string; name: string };
 type ImportRow = { name: string; enrollmentNo: string; batch: string; parentName: string; parentPhone: string; parentEmail: string; center?: string };
 
@@ -122,6 +125,7 @@ export default function StudentsPage() {
   const [showBulkDelete, setShowBulkDelete] = useState(false);
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [filterBatch, setFilterBatch] = useState("All");
+  const [year] = useAdminYear();
   const [showBatchFilter, setShowBatchFilter] = useState(false);
 
   const load = useCallback(async (q?: string) => {
@@ -224,7 +228,8 @@ export default function StudentsPage() {
     setBulkDeleting(false);
   }
 
-  const displayStudents = filterBatch === "All" ? students : students.filter(s => s.batch === filterBatch);
+  const inYear = year ? students.filter(s => sessionOfRoll(s.enrollmentNo) === year) : students;
+  const displayStudents = filterBatch === "All" ? inYear : inYear.filter(s => s.batch === filterBatch);
   const allSelected = displayStudents.length > 0 && displayStudents.every(s => selected.has(s.id));
   const someSelected = selected.size > 0;
 
@@ -290,7 +295,7 @@ export default function StudentsPage() {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", marginBottom: 20, flexWrap: "wrap", gap: 12 }}>
         <div>
           <h1 style={{ fontSize: 28, fontWeight: 700, color: "var(--admin-text)", margin: 0 }}>Students</h1>
-          <p style={{ color: "var(--admin-text-muted)", marginTop: 4, fontSize: 14, margin: "4px 0 0" }}>{loading ? "Loading..." : `${displayStudents.length} of ${students.length} student${students.length !== 1 ? "s" : ""}${center !== "All" ? ` · ${center}` : ""}${filterBatch !== "All" ? ` · ${filterBatch}` : ""}`}</p>
+          <p style={{ color: "var(--admin-text-muted)", marginTop: 4, fontSize: 14, margin: "4px 0 0" }}>{loading ? "Loading..." : `${displayStudents.length} of ${students.length} student${students.length !== 1 ? "s" : ""}${center !== "All" ? ` · ${center}` : ""}${filterBatch !== "All" ? ` · ${filterBatch}` : ""}${year ? ` · Academic year ${year}` : ""}`}</p>
         </div>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
           {someSelected && (
@@ -303,6 +308,9 @@ export default function StudentsPage() {
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
             Import CSV
           </button>
+          <Link href="/admin/students/duplicates" style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--admin-card-bg)", color: "var(--admin-text)", border: "1.5px solid var(--admin-card-border)", borderRadius: 100, padding: "9px 18px", fontSize: 14, fontWeight: 500, textDecoration: "none" }}>
+            Duplicates
+          </Link>
           <button onClick={() => setShowModal(true)} style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--admin-accent)", color: "#fff", border: "none", borderRadius: 100, padding: "9px 18px", fontSize: 14, fontWeight: 500, cursor: "pointer" }}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             Add Student
@@ -557,6 +565,12 @@ export default function StudentsPage() {
               <button onClick={() => setDeleteStudent(null)} style={{ border: "none", background: "var(--admin-input-bg)", borderRadius: 8, width: 30, height: 30, cursor: "pointer", color: "var(--admin-text-muted)" }}>✕</button>
             </div>
             <p style={{ color: "var(--admin-text-muted)", fontSize: 14, margin: "0 0 24px 0", lineHeight: 1.6 }}>Delete <strong style={{ color: "var(--admin-text)" }}>{deleteStudent.name}</strong>? This removes all their attendance records.</p>
+            {deleteStudent.erpAdmissionId && (
+              <p style={{ color: "#D97706", fontSize: 13, margin: "-12px 0 20px 0", lineHeight: 1.6 }}>
+                This student comes from the ERP and will come back with the next ERP sync while the admission is active.
+                If it is a double, use <Link href="/admin/students/duplicates" style={{ color: "#6366F1" }}>Duplicates</Link> instead.
+              </p>
+            )}
             <div style={{ display: "flex", gap: 10 }}>
               <button onClick={() => setDeleteStudent(null)} style={{ flex: 1, padding: "10px", border: "1.5px solid var(--admin-card-border)", borderRadius: 10, background: "var(--admin-card-bg)", color: "var(--admin-text)", fontSize: 14, fontWeight: 600, cursor: "pointer" }}>Cancel</button>
               <button onClick={handleDelete} disabled={deleting} style={{ flex: 1, padding: "10px", border: "none", borderRadius: 10, background: deleting ? "#FCA5A5" : "#DC2626", color: "#fff", fontSize: 14, fontWeight: 700, cursor: deleting ? "not-allowed" : "pointer" }}>

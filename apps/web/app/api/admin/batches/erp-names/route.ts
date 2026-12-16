@@ -6,7 +6,8 @@ import { auditAdmin } from "@/lib/admin-audit";
 // Settings > ERP batch names. Links an ERP batch name to a KAP Connect batch
 // at one centre: students already in the ERP-named batch move into the KAP
 // Connect batch, the emptied ERP batch is removed, and the ERP sync puts later
-// students with that ERP name straight into the KAP Connect batch.
+// students with that ERP name straight into the KAP Connect batch (and moves
+// the ones waiting in "New from ERP" on its next run).
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -14,15 +15,22 @@ export async function GET(request: NextRequest) {
   const denied = requireAdmin(request);
   if (denied) return denied;
   try {
-    const [batches, counts] = await Promise.all([
+    const [batches, counts, lastRun] = await Promise.all([
       prisma.batch.findMany({ orderBy: [{ center: "asc" }, { name: "asc" }] }),
       prisma.student.groupBy({ by: ["center", "batch"], _count: { _all: true } }),
+      prisma.erpSyncRun.findFirst({ where: { finishedAt: { not: null } }, orderBy: { startedAt: "desc" } }),
     ]);
     const count = new Map(counts.map(c => [`${c.center}|${c.batch}`, c._count._all]));
-    return Response.json(batches.map(b => ({
-      id: b.id, name: b.name, center: b.center, erpNames: b.erpNames,
-      students: count.get(`${b.center}|${b.name}`) ?? 0,
-    })));
+    // ERP batch names the last sync could not place (students wait in "New from ERP").
+    const notes = Array.isArray(lastRun?.problems) ? lastRun.problems as { erpBatch?: string; center?: string; students?: number }[] : [];
+    const waiting = notes.filter(n => n.erpBatch && n.center).map(n => ({ erpName: n.erpBatch!, center: n.center!, students: n.students ?? 0 }));
+    return Response.json({
+      batches: batches.map(b => ({
+        id: b.id, name: b.name, center: b.center, erpNames: b.erpNames,
+        students: count.get(`${b.center}|${b.name}`) ?? 0,
+      })),
+      waiting,
+    });
   } catch (e) {
     console.error("[admin-erp-names-list]", e);
     return Response.json({ message: "Internal server error" }, { status: 500 });

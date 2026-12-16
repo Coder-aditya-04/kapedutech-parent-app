@@ -1,6 +1,8 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { courseName, courseNames, erpConfigured, erpDb } from "@/lib/erp";
+import { firstName } from "@/lib/names";
+import { sessionOfRoll } from "@/lib/academic-year";
 
 // ERP -> KAP Connect student sync.
 //
@@ -20,6 +22,15 @@ import { courseName, courseNames, erpConfigured, erpDb } from "@/lib/erp";
 //  - Nothing is ever deleted here; a refunded or dropped admission is left as
 //    it is in KAP Connect.
 //  - The ERP is only read.
+//  - From the 2026-27 session ERP batch transfers follow, through the
+//    Settings links (ERP_BATCH_FROM). Earlier students keep their batch.
+//  - The sync never creates a batch named after an ERP batch (Aditya, 15 Dec
+//    2026). An ERP batch linked in Settings > ERP batch names, or spelled like
+//    a KAP Connect batch, is used; any other new student waits in the
+//    centre's "New from ERP" batch until the ERP batch is linked.
+//  - A student who was in KAP Connect before the ERP (older enrollment
+//    number) is linked, not copied: same centre, same parent phone and same
+//    first name. Once linked, the admission id is the join key.
 
 export const SYNCED_STATUSES = ["ACTIVE", "COMPLETED"] as const;
 
@@ -42,7 +53,29 @@ export type ErpStudent = {
   course: string | null;
 };
 
-export type Skip = { admissionId: string; enrollmentNo?: string; name?: string; reason: string };
+export type Skip = {
+  admissionId: string; enrollmentNo?: string; name?: string; reason: string;
+  /** Set on "ERP batch not linked" notes, so Settings can offer the name. */
+  erpBatch?: string; center?: string; students?: number;
+};
+
+/** Where new ERP students wait when their ERP batch is not linked yet. */
+export const HOLD_BATCH = "New from ERP";
+
+// Aditya, 16 Dec 2026: from the 2026-27 session (Dec 2026 on) the ERP decides
+// the batch, but into the KAP Connect batches he made himself: the ERP batch
+// name is linked to one in Settings > ERP batch names (or spelled the same).
+// A batch transfer done in the ERP moves the student here too. Nothing is
+// ever created from an ERP name; an unlinked one is flagged for linking.
+// Students of earlier sessions keep their KAP Connect batch. The session
+// comes from the roll number (110 27 xxxx).
+export const ERP_BATCH_FROM = "2026-27";
+export function erpOwnsBatch(roll: string): boolean {
+  const session = sessionOfRoll(roll);
+  return !!session && session >= ERP_BATCH_FROM;
+}
+
+export { firstName };
 
 const text = (v: unknown): string => (typeof v === "string" ? v.trim() : typeof v === "number" ? String(v) : "");
 const orNull = (v: unknown): string | null => text(v) || null;
@@ -128,6 +161,8 @@ export type SyncResult = {
   problems: Skip[];
   /** Admissions passed over on purpose (not yet finalised, Prayas, ...). Not problems. */
   ignored: number;
+  /** Students already in KAP Connect (older number) linked to their ERP admission. */
+  linked: number;
 };
 
 // Fields the ERP owns on an existing KAP Connect student.
@@ -141,7 +176,7 @@ type Existing = {
 } & Record<(typeof OWNED)[number], string | null>;
 
 /** What to change on an existing student; empty if nothing. */
-export function diffStudent(cur: Existing, erp: ErpStudent, batchName: string): Record<string, string> {
+export function diffStudent(cur: Existing, erp: ErpStudent, batchName: string, followErp = false): Record<string, string> {
   const out: Record<string, string> = {};
   for (const k of OWNED) {
     const v = erp[k];
@@ -149,8 +184,11 @@ export function diffStudent(cur: Existing, erp: ErpStudent, batchName: string): 
     if (v && v !== cur[k]) out[k] = v;
   }
   // The batch is KAP Connect's: teachers arrange existing students themselves.
-  // The ERP batch is used only for a new student, or one with no batch yet.
-  if (batchName && !cur.batch.trim()) out["batch"] = batchName;
+  // The ERP batch is used only for a new student, or one with no batch yet
+  // (or still waiting in "New from ERP" once its ERP batch gets linked).
+  // From ERP_BATCH_FROM the ERP batch wins, so a transfer in the ERP follows.
+  const waiting = !cur.batch.trim() || cur.batch === HOLD_BATCH;
+  if (batchName && (waiting || followErp) && batchName !== cur.batch) out["batch"] = batchName;
   if (cur.erpAdmissionId !== erp.admissionId) out["erpAdmissionId"] = erp.admissionId;
   return out;
 }
@@ -176,7 +214,7 @@ export async function runErpSync(
   }
 
   const run = await prisma.erpSyncRun.create({ data: { trigger } });
-  const res: SyncResult = { runId: run.id, created: 0, updated: 0, unchanged: 0, skipped: 0, problems: [], ignored: 0 };
+  const res: SyncResult = { runId: run.id, created: 0, updated: 0, unchanged: 0, skipped: 0, problems: [], ignored: 0, linked: 0 };
 
   // Map, and refuse a roll number that two ERP admissions both claim.
   const byRoll = new Map<string, ErpStudent>();
@@ -212,37 +250,66 @@ export async function runErpSync(
   }
 
   const rolls = [...byRoll.keys()];
+  const admissionIds = [...byRoll.values()].map(s => s.admissionId);
   const [existingRows, batches] = await Promise.all([
     prisma.student.findMany({
-      where: { enrollmentNo: { in: rolls } },
+      where: { OR: [{ enrollmentNo: { in: rolls } }, { erpAdmissionId: { in: admissionIds } }] },
       select: { id: true, enrollmentNo: true, batch: true, erpAdmissionId: true, name: true, center: true, fatherName: true, motherName: true, studentPhone: true, dob: true, gender: true, address: true, course: true },
     }),
     prisma.batch.findMany({ select: { name: true, center: true, erpNames: true } }),
   ]);
 
   const existing = new Map<string, Existing[]>();
-  for (const e of existingRows) existing.set(e.enrollmentNo, [...(existing.get(e.enrollmentNo) ?? []), e as Existing]);
+  const byAdmission = new Map<string, Existing>();
+  for (const e of existingRows) {
+    existing.set(e.enrollmentNo, [...(existing.get(e.enrollmentNo) ?? []), e as Existing]);
+    if (e.erpAdmissionId) byAdmission.set(e.erpAdmissionId, e as Existing);
+  }
 
   // Batch names: reuse KAP Connect's spelling when only the case differs, so a
   // student is not dropped from a batch over "JEE A" vs "Jee A".
   const batchKey = (name: string, center: string) => `${center}|${name.trim().toLowerCase()}`;
   const knownBatch = new Map(batches.map(b => [batchKey(b.name, b.center), b.name]));
   // Settings > ERP batch names: an ERP name linked to a KAP Connect batch goes
-  // straight into that batch, and no ERP-named batch is created.
+  // straight into that batch.
   for (const b of batches) for (const n of b.erpNames) knownBatch.set(batchKey(n, b.center), b.name);
+  // Any other ERP batch name: the student waits in "New from ERP" (made once
+  // per centre), and the ERP name is listed so an admin can link it.
+  const unlinked = new Map<string, Skip>();
   async function batchName(name: string, center: string): Promise<string> {
-    if (!name) return "";
-    const key = batchKey(name, center);
-    const found = knownBatch.get(key);
+    const found = name ? knownBatch.get(batchKey(name, center)) : undefined;
     if (found) return found;
-    await prisma.batch.upsert({ where: { name_center: { name, center } }, create: { name, center }, update: {} });
-    knownBatch.set(key, name);
-    return name;
+    if (name) {
+      const k = batchKey(name, center);
+      const note = unlinked.get(k) ?? {
+        admissionId: "", erpBatch: name, center, students: 0,
+        reason: `ERP batch "${name}" (${center}) is not linked: link it in Settings > ERP batch names`,
+      };
+      note.students = (note.students ?? 0) + 1;
+      unlinked.set(k, note);
+    }
+    const holdKey = batchKey(HOLD_BATCH, center);
+    if (!knownBatch.has(holdKey)) {
+      await prisma.batch.upsert({ where: { name_center: { name: HOLD_BATCH, center } }, create: { name: HOLD_BATCH, center }, update: {} });
+      knownBatch.set(holdKey, HOLD_BATCH);
+    }
+    return HOLD_BATCH;
+  }
+  const needsBatch = (cur: string) => !cur.trim() || cur === HOLD_BATCH;
+
+  // New-session students follow the ERP batch through the Settings links. A
+  // transfer to an ERP batch that is not linked yet leaves a placed student
+  // where they are (flagged) rather than moving them to "New from ERP".
+  async function erpBatch(name: string, center: string, cur: string): Promise<string> {
+    const b = await batchName(name, center);
+    return b === HOLD_BATCH && !needsBatch(cur) ? "" : b;
   }
 
   for (const s of byRoll.values()) {
     try {
-      const matches = existing.get(s.enrollmentNo) ?? [];
+      // Already linked to this admission: that student, whatever its number.
+      const linkedTo = byAdmission.get(s.admissionId);
+      const matches = linkedTo ? [linkedTo] : (existing.get(s.enrollmentNo) ?? []);
       if (matches.length > 1) {
         res.skipped++;
         res.problems.push({ admissionId: s.admissionId, enrollmentNo: s.enrollmentNo, name: s.name, reason: "KAP Connect has two students with this enrollment no" });
@@ -256,17 +323,44 @@ export async function runErpSync(
       if (matches.length === 1) {
         // Only look up (and maybe create) the ERP batch when it will be used,
         // so syncing never leaves empty ERP-named batches behind.
-        const batch = matches[0]!.batch.trim() ? "" : await batchName(s.batch, s.center);
-        const change = diffStudent(matches[0]!, s, batch);
+        const follow = erpOwnsBatch(s.enrollmentNo);
+        const batch = follow ? await erpBatch(s.batch, s.center, matches[0]!.batch) : needsBatch(matches[0]!.batch) ? await batchName(s.batch, s.center) : "";
+        const change = diffStudent(matches[0]!, s, batch, follow);
         if (Object.keys(change).length === 0) { res.unchanged++; continue; }
         await prisma.student.update({ where: { id: matches[0]!.id }, data: { ...change, erpSyncedAt: new Date() } });
         res.updated++;
         continue;
       }
 
+      // Not found by roll number: maybe the student was in KAP Connect
+      // before the ERP, under an older number. Same centre, same parent phone
+      // and same first name (siblings share the phone, so the name must
+      // match too) means the same child: link it instead of making a copy.
+      const phones = [s.parentPhone, `+91${s.parentPhone}`, `91${s.parentPhone}`];
+      const first = firstName(s.name);
+      const sameFamily = first ? await prisma.student.findMany({
+        where: { erpAdmissionId: null, center: s.center, parent: { phone: { in: phones } } },
+        select: { id: true, enrollmentNo: true, batch: true, erpAdmissionId: true, name: true, center: true, fatherName: true, motherName: true, studentPhone: true, dob: true, gender: true, address: true, course: true },
+      }) : [];
+      const same = sameFamily.filter(o => firstName(o.name) === first);
+      if (same.length === 1) {
+        const old = same[0] as Existing;
+        const follow = erpOwnsBatch(s.enrollmentNo);
+        const batch = follow ? await erpBatch(s.batch, s.center, old.batch) : needsBatch(old.batch) ? await batchName(s.batch, s.center) : "";
+        const change = diffStudent(old, s, batch, follow);
+        // It takes the ERP roll number (ERP roll = KAP Connect enrollment no),
+        // so ERP-printed cards scan. Cards printed earlier carry the student
+        // id, which does not change, so they keep working.
+        await prisma.student.update({
+          where: { id: old.id },
+          data: { ...change, enrollmentNo: s.enrollmentNo, userId: s.enrollmentNo, qrCode: `${old.id}:${s.enrollmentNo}`, erpSyncedAt: new Date() },
+        });
+        res.linked++;
+        continue;
+      }
+
       // New student: find the family by phone (siblings share one parent
       // login), else create the parent.
-      const phones = [s.parentPhone, `+91${s.parentPhone}`, `91${s.parentPhone}`];
       const parent =
         (await prisma.parent.findFirst({ where: { phone: { in: phones } } })) ??
         (await prisma.parent.create({ data: { name: s.parentName, phone: s.parentPhone } }));
@@ -304,12 +398,14 @@ export async function runErpSync(
     }
   }
 
+  res.problems.push(...unlinked.values());
+
   await prisma.erpSyncRun.update({
     where: { id: run.id },
     data: {
       finishedAt: new Date(),
       created: res.created,
-      updated: res.updated,
+      updated: res.updated + res.linked,
       unchanged: res.unchanged,
       skipped: res.skipped,
       problems: res.problems.slice(0, 200) as unknown as Prisma.InputJsonValue,

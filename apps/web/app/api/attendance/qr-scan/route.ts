@@ -27,7 +27,15 @@ export async function POST(request: NextRequest) {
         prisma.attendance.findMany({ where: { studentId, date: today } }),
       ]);
 
-      if (!foundStudent) return Response.json({ message: "Student not found." }, { status: 404 });
+      if (!foundStudent) {
+        // A card for a duplicate that was merged away: its id is gone, but
+        // the roll number after the colon still finds the kept student.
+        const roll = qrCode.split(":")[1]?.trim();
+        const byRoll = roll ? await prisma.student.findFirst({ where: { enrollmentNo: roll }, include: { parent: true } }) : null;
+        if (!byRoll) return Response.json({ message: "Student not found." }, { status: 404 });
+        const rec = await prisma.attendance.findMany({ where: { studentId: byRoll.id, date: today } });
+        return await markAttendance(byRoll, rec, today);
+      }
 
       return await markAttendance(foundStudent, todayRecords, today);
     } else {
