@@ -21,10 +21,10 @@ const chip = (active: boolean): React.CSSProperties => ({
   fontSize: 12, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap",
 });
 
-const BATCH_COLORS_MAP = ["#0064E0", "#6441D2", "#059669", "#D97706", "#0891B2", "#DC2626"];
+const BATCH_COLORS_MAP = ["#4A73C9", "#7A62C9", "#2F8A57", "#B07A10", "#2E8FA5", "#C0492C"];
 function batchColorByIndex(name: string, list: string[]) {
   const i = list.indexOf(name);
-  return BATCH_COLORS_MAP[i % BATCH_COLORS_MAP.length] ?? "#0064E0";
+  return BATCH_COLORS_MAP[i % BATCH_COLORS_MAP.length] ?? "#4A73C9";
 }
 
 export default function AttendancePage() {
@@ -186,10 +186,10 @@ export default function AttendancePage() {
   const absentCount   = Math.max(0, totalCount - presentCount);
 
   const statCards = [
-    { label: "Present",  value: presentCount,  color: "#059669", bg: "rgba(5,150,105,0.1)",   border: "rgba(5,150,105,0.2)" },
-    { label: "Partial",  value: partialCount,  color: "#D97706", bg: "rgba(217,119,6,0.1)",    border: "rgba(217,119,6,0.2)" },
-    { label: "Absent",   value: absentCount,   color: "#DC2626", bg: "rgba(220,38,38,0.1)",    border: "rgba(220,38,38,0.2)" },
-    { label: "Total",    value: totalCount,    color: "#4F46E5", bg: "rgba(79,70,229,0.1)",    border: "rgba(79,70,229,0.2)" },
+    { label: "Present",  value: presentCount,  color: "#2F8A57", bg: "rgba(5,150,105,0.1)",   border: "rgba(5,150,105,0.2)" },
+    { label: "Partial",  value: partialCount,  color: "#B07A10", bg: "rgba(217,119,6,0.1)",    border: "rgba(217,119,6,0.2)" },
+    { label: "Absent",   value: absentCount,   color: "#C0492C", bg: "rgba(220,38,38,0.1)",    border: "rgba(220,38,38,0.2)" },
+    { label: "Total",    value: totalCount,    color: "#5B6FD6", bg: "rgba(79,70,229,0.1)",    border: "rgba(79,70,229,0.2)" },
   ];
 
   const displayDate = new Date(date + "T00:00:00").toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
@@ -214,14 +214,14 @@ export default function AttendancePage() {
               onClick={sendAbsentAlert}
               disabled={alertState === "sending"}
               title="Send push notification to parents of all absent students"
-              style={{ display: "flex", alignItems: "center", gap: 6, padding: "9px 18px", border: "none", borderRadius: 100, background: alertState === "done" ? "#059669" : alertState === "error" ? "#DC2626" : "#D97706", color: "#fff", fontSize: 13, fontWeight: 600, cursor: alertState === "sending" ? "wait" : "pointer", opacity: alertState === "sending" ? 0.7 : 1, transition: "background 0.2s" }}
+              style={{ display: "flex", alignItems: "center", gap: 6, padding: "9px 18px", border: "none", borderRadius: 100, background: alertState === "done" ? "#2F8A57" : alertState === "error" ? "#C0492C" : "#B07A10", color: "#fff", fontSize: 13, fontWeight: 600, cursor: alertState === "sending" ? "wait" : "pointer", opacity: alertState === "sending" ? 0.7 : 1, transition: "background 0.2s" }}
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
               {alertState === "sending" ? "Sending…" : alertState === "done" ? "Sent!" : alertState === "error" ? "Failed" : `Notify Absent (${absentCount})`}
             </button>
           )}
           {(alertState === "done" || alertState === "error") && alertMsg && (
-            <span style={{ fontSize: 12, color: alertState === "done" ? "#059669" : "#DC2626", fontWeight: 500 }}>{alertMsg}</span>
+            <span style={{ fontSize: 12, color: alertState === "done" ? "#2F8A57" : "#C0492C", fontWeight: 500 }}>{alertMsg}</span>
           )}
         </div>
       </div>
@@ -301,7 +301,7 @@ export default function AttendancePage() {
               ) : summaries.map(s => {
                 const status = s.punchIn && s.punchOut ? "Complete" : s.punchIn ? "Partial" : "Absent";
                 const dur = s.punchInMs && s.punchOutMs ? duration(s.punchInMs, s.punchOutMs) : "—";
-                const statusColor = status === "Complete" ? "#059669" : status === "Partial" ? "#D97706" : "#DC2626";
+                const statusColor = status === "Complete" ? "#2F8A57" : status === "Partial" ? "#B07A10" : "#C0492C";
                 const statusBg   = status === "Complete" ? "rgba(5,150,105,0.1)" : status === "Partial" ? "rgba(217,119,6,0.1)" : "rgba(220,38,38,0.1)";
                 return (
                   <tr key={s.student.id} style={{ borderTop: "1px solid var(--admin-card-border)" }}>
@@ -310,8 +310,8 @@ export default function AttendancePage() {
                     <td style={{ padding: "10px 12px" }}>
                       <span style={{ background: batchColorByIndex(s.student.batch, batches), color: "#fff", borderRadius: 7, padding: "3px 8px", fontSize: 10, fontWeight: 700, display: "inline-block", whiteSpace: "nowrap", maxWidth: 120, overflow: "hidden", textOverflow: "ellipsis" }}>{s.student.batch || "—"}</span>
                     </td>
-                    <td style={{ padding: "10px 12px", color: s.punchIn ? "#059669" : "var(--admin-text-faint)", fontWeight: s.punchIn ? 600 : 400, whiteSpace: "nowrap" }}>{s.punchIn ?? "—"}</td>
-                    <td style={{ padding: "10px 12px", color: s.punchOut ? "#2563EB" : "var(--admin-text-faint)", fontWeight: s.punchOut ? 600 : 400, whiteSpace: "nowrap" }}>{s.punchOut ?? "—"}</td>
+                    <td style={{ padding: "10px 12px", color: s.punchIn ? "#2F8A57" : "var(--admin-text-faint)", fontWeight: s.punchIn ? 600 : 400, whiteSpace: "nowrap" }}>{s.punchIn ?? "—"}</td>
+                    <td style={{ padding: "10px 12px", color: s.punchOut ? "#4A73C9" : "var(--admin-text-faint)", fontWeight: s.punchOut ? 600 : 400, whiteSpace: "nowrap" }}>{s.punchOut ?? "—"}</td>
                     <td style={{ padding: "10px 12px", color: "var(--admin-text-muted)", fontWeight: 500, whiteSpace: "nowrap" }}>{dur}</td>
                     <td style={{ padding: "10px 12px" }}>
                       <span style={{ background: statusBg, color: statusColor, borderRadius: 20, padding: "3px 10px", fontSize: 11, fontWeight: 700, whiteSpace: "nowrap" }}>{status}</span>

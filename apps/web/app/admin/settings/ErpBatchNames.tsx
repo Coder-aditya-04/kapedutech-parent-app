@@ -87,7 +87,7 @@ export default function ErpBatchNames() {
           <button key={c} onClick={() => { setCenter(c); setErpName(""); setTargetId(""); setNote(""); }}
             style={{ padding: "6px 14px", borderRadius: 999, fontSize: 12, fontWeight: 600, cursor: "pointer",
               border: "1px solid var(--admin-card-border)",
-              background: c === center ? "#6366F1" : "transparent", color: c === center ? "#fff" : "var(--admin-text-muted)" }}>
+              background: c === center ? "#5B6FD6" : "transparent", color: c === center ? "#fff" : "var(--admin-text-muted)" }}>
             {c}
           </button>
         ))}
@@ -108,7 +108,7 @@ export default function ErpBatchNames() {
         </select>
         <button disabled={busy || !erpName.trim() || !targetId} onClick={() => void link()}
           style={{ padding: "9px 16px", borderRadius: 10, border: "none", fontSize: 13, fontWeight: 600,
-            background: "#08BD80", color: "#fff", cursor: "pointer", opacity: busy || !erpName.trim() || !targetId ? 0.5 : 1 }}>
+            background: "#2F9467", color: "#fff", cursor: "pointer", opacity: busy || !erpName.trim() || !targetId ? 0.5 : 1 }}>
           {busy ? "Saving…" : "Link and move"}
         </button>
       </div>
@@ -123,7 +123,7 @@ export default function ErpBatchNames() {
             <span style={{ color: "var(--admin-text-faint)" }}>→</span>
             <span style={{ fontWeight: 600, color: "var(--admin-text)", flex: 1 }}>{l.batch.name}</span>
             <button onClick={() => void unlink(l.batch.id, l.erpName)}
-              style={{ border: "none", background: "transparent", color: "#EF4444", fontSize: 12, cursor: "pointer" }}>Remove link</button>
+              style={{ border: "none", background: "transparent", color: "#D9654A", fontSize: 12, cursor: "pointer" }}>Remove link</button>
           </div>
         ))}
       </div>

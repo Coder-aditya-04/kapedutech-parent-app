@@ -2,6 +2,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import "./admin-theme.css";
 
 export default function AdminLoginPage() {
   const [username, setUsername] = useState("");
@@ -40,128 +41,51 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <main style={{
-      minHeight: "100vh",
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center",
-      background: "#F1F4F7",
-      fontFamily: "'Inter', system-ui, sans-serif",
-      padding: 16,
-    }}>
-      <div style={{ width: "100%", maxWidth: 380 }}>
+    <main className="kap-admin kap-login">
+      {/* Soft pastel orbs drifting behind a frosted card (login only). */}
+      <span className="kap-orb o1" aria-hidden="true" />
+      <span className="kap-orb o2" aria-hidden="true" />
+      <span className="kap-orb o3" aria-hidden="true" />
+      <span className="kap-orb o4" aria-hidden="true" />
 
-        {/* Logo block */}
-        <div style={{ textAlign: "center", marginBottom: 32 }}>
-          <div style={{
-            width: 120, height: 120, borderRadius: 28,
-            background: "#FFFFFF",
-            border: "1px solid #DEE3E9",
-            display: "inline-flex", alignItems: "center", justifyContent: "center",
-            boxShadow: "0 2px 4px 0 rgba(0,0,0,0.08), 0 16px 40px 0 rgba(0,0,0,0.10)",
-            marginBottom: 20,
-          }}>
-            <Image src="/kap_fav.png" alt="KAP" width={90} height={90} style={{ objectFit: "contain" }} />
-          </div>
-          <div style={{ fontSize: 14, color: "#5D6C7B" }}>Sign in to Admin Portal</div>
-        </div>
+      <div className="kap-login-card kap-rise">
+        <Image src="/kap_logo_transparent.png" alt="KAP Edutech" width={132} height={61} className="kap-logo" style={{ width: 132 }} priority />
+        <h1 className="kap-login-h">Welcome back 👋</h1>
+        <p className="kap-login-sub">Sign in to the admin portal</p>
 
-        {/* Card */}
-        <div style={{
-          background: "#FFFFFF",
-          borderRadius: 20,
-          padding: 32,
-          border: "1px solid #DEE3E9",
-          boxShadow: "0 2px 4px 0 rgba(0,0,0,0.1), 0 12px 28px 0 rgba(0,0,0,0.08)",
-        }}>
-          <form onSubmit={handleLogin} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            <div>
-              <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#1C2B33", marginBottom: 6 }}>
-                Username
-              </label>
-              <input
-                type="text"
-                placeholder="Your username"
-                value={username}
-                onChange={e => { setUsername(e.target.value); setError(""); }}
-                required
-                maxLength={30}
-                autoFocus
-                autoCapitalize="none"
-                autoComplete="username"
-                style={{
-                  width: "100%",
-                  padding: "10px 14px",
-                  border: "1px solid #CED0D4",
-                  borderRadius: 8,
-                  fontSize: 14,
-                  boxSizing: "border-box",
-                  outline: "none",
-                  color: "#1C2B33",
-                  background: "#fff",
-                }}
-              />
-              <div style={{ fontSize: 11, color: "#8595A4", marginTop: 6 }}>
-                Each person has their own login. Every sign-in and change is recorded.
-              </div>
-            </div>
-            <div>
-              <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#1C2B33", marginBottom: 6 }}>
-                Password
-              </label>
-              <input
-                type="password"
-                placeholder="Your password"
-                autoComplete="current-password"
-                value={password}
-                onChange={e => { setPassword(e.target.value); setError(""); }}
-                required
-                style={{
-                  width: "100%",
-                  padding: "10px 14px",
-                  border: `1px solid ${error ? "#E41E3F" : "#CED0D4"}`,
-                  borderRadius: 8,
-                  fontSize: 14,
-                  boxSizing: "border-box",
-                  outline: "none",
-                  color: "#1C2B33",
-                  background: "#fff",
-                  transition: "border-color 200ms ease",
-                }}
-              />
-              {error && (
-                <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 8, fontSize: 13, color: "#E41E3F" }}>
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" /></svg>
-                  {error}
-                </div>
-              )}
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              style={{
-                padding: "11px 22px",
-                border: "none",
-                borderRadius: 100,
-                marginTop: 4,
-                background: loading ? "#DEE3E9" : "#0064E0",
-                color: loading ? "#8595A4" : "#fff",
-                fontSize: 14,
-                fontWeight: 500,
-                cursor: loading ? "not-allowed" : "pointer",
-                transition: "background 200ms ease",
-                letterSpacing: "-0.14px",
-              }}
-            >
-              {loading ? "Signing in..." : "Sign In"}
-            </button>
-          </form>
-        </div>
-
-        <div style={{ textAlign: "center", marginTop: 24, fontSize: 12, color: "#BCC0C4" }}>
-          KAP Edutech Attendance System © 2026
-        </div>
+        <form onSubmit={handleLogin} className="kap-login-form">
+          <label className="kap-field">
+            <span>Username</span>
+            <input
+              type="text"
+              placeholder="Your username"
+              value={username}
+              onChange={e => { setUsername(e.target.value); setError(""); }}
+              required
+              maxLength={30}
+              autoFocus
+              autoCapitalize="none"
+              autoComplete="username"
+            />
+          </label>
+          <label className="kap-field">
+            <span>Password</span>
+            <input
+              type="password"
+              placeholder="Your password"
+              autoComplete="current-password"
+              value={password}
+              onChange={e => { setPassword(e.target.value); setError(""); }}
+              required
+              aria-invalid={!!error}
+            />
+          </label>
+          {error && <div className="kap-login-err" role="alert">{error}</div>}
+          <button type="submit" disabled={loading} className="kap-btn kap-btn-ink kap-login-go">
+            {loading ? "Signing in..." : "Sign in"}
+          </button>
+          <p className="kap-login-note">Your own login. Every sign-in and change is recorded.</p>
+        </form>
       </div>
     </main>
   );

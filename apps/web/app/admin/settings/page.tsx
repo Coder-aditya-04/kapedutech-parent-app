@@ -8,7 +8,7 @@ type BatchConfig = { subjects: SubjectConfig[]; passPercent: number };
 type AllConfigs = Record<string, BatchConfig>;
 
 const STORAGE_KEY = "kap_batch_subject_configs";
-const SUBJECT_COLORS = ["#6366F1", "#08BD80", "#F59E0B", "#0891B2", "#8B5CF6", "#EC4899"];
+const SUBJECT_COLORS = ["#5B6FD6", "#2F9467", "#D9A030", "#2E8FA5", "#8C74D6", "#D9719E"];
 
 const DEFAULT_CONFIG: BatchConfig = { subjects: [{ name: "Subject 1", max: 100 }], passPercent: 35 };
 
@@ -89,16 +89,16 @@ export default function SettingsPage() {
       <div style={{ ...card, padding: 24 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 18 }}>
           <div style={{ width: 32, height: 32, borderRadius: 9, background: "rgba(99,102,241,0.12)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#6366F1" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#5B6FD6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
           </div>
           <div style={{ fontSize: 15, fontWeight: 700, color: "var(--admin-text)" }}>How Results Are Calculated</div>
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 12, marginBottom: 20 }}>
           {[
-            { label: "Score %", formula: "(Student Total ÷ Max Total) × 100", desc: "Each student's total divided by the batch max marks, multiplied by 100", color: "#08BD80" },
-            { label: "Rank", formula: "Sorted by Total Score", desc: "Students ranked 1 to N based on their total. Rank 1 = highest scorer in the test", color: "#6366F1" },
-            { label: "Percentile", formula: "(Students Below ÷ (Total−1)) × 100", desc: "Shows what % of students scored below this student. 99 percentile = only 1% scored higher", color: "#F59E0B" },
+            { label: "Score %", formula: "(Student Total ÷ Max Total) × 100", desc: "Each student's total divided by the batch max marks, multiplied by 100", color: "#2F9467" },
+            { label: "Rank", formula: "Sorted by Total Score", desc: "Students ranked 1 to N based on their total. Rank 1 = highest scorer in the test", color: "#5B6FD6" },
+            { label: "Percentile", formula: "(Students Below ÷ (Total−1)) × 100", desc: "Shows what % of students scored below this student. 99 percentile = only 1% scored higher", color: "#D9A030" },
           ].map((item, i) => (
             <div key={i} style={{ padding: "14px 16px", background: `${item.color}08`, border: `1px solid ${item.color}18`, borderRadius: 12 }}>
               <div style={{ fontSize: 10, fontWeight: 700, color: item.color, textTransform: "uppercase", letterSpacing: 0.8, marginBottom: 6 }}>{item.label}</div>
@@ -122,7 +122,7 @@ export default function SettingsPage() {
           </div>
           <div style={{ display: "flex", gap: 16, fontSize: 12, flexWrap: "wrap" }}>
             <span style={{ color: "var(--admin-text-muted)" }}>Total: <strong style={{ color: "var(--admin-text)" }}>162 / 200</strong></span>
-            <span style={{ color: "var(--admin-text-muted)" }}>Score %: <strong style={{ color: "#08BD80" }}>81%</strong></span>
+            <span style={{ color: "var(--admin-text-muted)" }}>Score %: <strong style={{ color: "#2F9467" }}>81%</strong></span>
             <span style={{ color: "var(--admin-text-faint)", fontSize: 11 }}>(162 ÷ 200 × 100)</span>
           </div>
         </div>
@@ -131,8 +131,8 @@ export default function SettingsPage() {
       {/* Per-Batch Subject Configuration */}
       <div style={{ ...card, padding: 24 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
-          <div style={{ width: 32, height: 32, borderRadius: 9, background: "rgba(8,189,128,0.12)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#08BD80" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+          <div style={{ width: 32, height: 32, borderRadius: 9, background: "rgba(47,148,103,0.12)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#2F9467" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
           </div>
           <div style={{ fontSize: 15, fontWeight: 700, color: "var(--admin-text)" }}>Batch Subject Configuration</div>
         </div>
@@ -154,7 +154,7 @@ export default function SettingsPage() {
                 return (
                   <button key={b.id} onClick={() => setActiveBatch(b.name)} style={{
                     padding: "10px 12px", borderRadius: 10, border: `1px solid ${isActive ? "var(--admin-accent)" : "var(--admin-card-border)"}`,
-                    background: isActive ? "rgba(8,189,128,0.08)" : "var(--admin-input-bg)",
+                    background: isActive ? "rgba(47,148,103,0.08)" : "var(--admin-input-bg)",
                     cursor: "pointer", textAlign: "left", transition: "all 0.12s",
                   }}>
                     <div style={{ fontSize: 12, fontWeight: 600, color: isActive ? "var(--admin-accent)" : "var(--admin-text)" }}>{b.name}</div>
@@ -201,7 +201,7 @@ export default function SettingsPage() {
                       <button
                         onClick={() => removeSubject(activeBatch, i)}
                         disabled={activeCfg.subjects.length <= 1}
-                        style={{ padding: "5px", borderRadius: 7, border: "none", background: "rgba(251,146,60,0.10)", color: "#FB923C", cursor: activeCfg.subjects.length <= 1 ? "not-allowed" : "pointer", display: "flex", alignItems: "center", justifyContent: "center", opacity: activeCfg.subjects.length <= 1 ? 0.4 : 1 }}
+                        style={{ padding: "5px", borderRadius: 7, border: "none", background: "rgba(251,146,60,0.10)", color: "#E07B5C", cursor: activeCfg.subjects.length <= 1 ? "not-allowed" : "pointer", display: "flex", alignItems: "center", justifyContent: "center", opacity: activeCfg.subjects.length <= 1 ? 0.4 : 1 }}
                       >
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                       </button>
@@ -210,7 +210,7 @@ export default function SettingsPage() {
                 </div>
 
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <button onClick={() => addSubject(activeBatch)} style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 14px", borderRadius: 9, border: "1px dashed var(--admin-accent)", background: "rgba(8,189,128,0.06)", color: "var(--admin-accent)", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>
+                  <button onClick={() => addSubject(activeBatch)} style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 14px", borderRadius: 9, border: "1px dashed var(--admin-accent)", background: "rgba(47,148,103,0.06)", color: "var(--admin-accent)", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                     Add Subject
                   </button>
@@ -257,7 +257,7 @@ export default function SettingsPage() {
       <div style={{ ...card, padding: 24 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 18 }}>
           <div style={{ width: 32, height: 32, borderRadius: 9, background: "rgba(245,158,11,0.12)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#D9A030" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
           </div>
           <div style={{ fontSize: 15, fontWeight: 700, color: "var(--admin-text)" }}>What Students See (Mobile App)</div>
         </div>
@@ -285,7 +285,7 @@ export default function SettingsPage() {
           onClick={handleSave}
           style={{
             padding: "11px 28px", borderRadius: 10, border: "none",
-            background: saved ? "#08BD80" : "var(--admin-accent)",
+            background: saved ? "#2F9467" : "var(--admin-accent)",
             color: "#fff", fontSize: 14, fontWeight: 700, cursor: "pointer",
             display: "flex", alignItems: "center", gap: 8, transition: "background 0.2s",
           }}

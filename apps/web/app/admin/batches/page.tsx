@@ -10,8 +10,8 @@ type Analytics = Batch & { totalStudents: number; avgAttendancePct: number; tota
 
 const CENTERS = ["College Road", "Nashik Road"];
 
-const PALETTE = ["#6366F1","#0D9488","#F59E0B","#0891B2","#8B5CF6","#BE185D","#08BD80","#EC4899"];
-function attColor(p: number) { return p >= 75 ? "#08BD80" : p >= 50 ? "#F59E0B" : "#FB923C"; }
+const PALETTE = ["#5B6FD6","#3BA7A4","#D9A030","#2E8FA5","#8C74D6","#B5527F","#2F9467","#D9719E"];
+function attColor(p: number) { return p >= 75 ? "#2F9467" : p >= 50 ? "#D9A030" : "#E07B5C"; }
 
 function SpotlightCard({ children, accent }: { children: React.ReactNode; accent: string }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -109,8 +109,8 @@ export default function BatchesPage() {
             style={{
               position: "fixed", top: 22, right: 22, zIndex: 200,
               background: "var(--admin-card-bg)",
-              border: `1px solid ${toast.ok ? "rgba(8,189,128,0.3)" : "rgba(251,146,60,0.3)"}`,
-              color: toast.ok ? "#08BD80" : "#FB923C",
+              border: `1px solid ${toast.ok ? "rgba(47,148,103,0.3)" : "rgba(251,146,60,0.3)"}`,
+              color: toast.ok ? "#2F9467" : "#E07B5C",
               padding: "11px 18px", borderRadius: 14, fontWeight: 600, fontSize: 13,
               boxShadow: "0 8px 28px rgba(0,0,0,0.15)",
               display: "flex", alignItems: "center", gap: 8,
@@ -155,7 +155,7 @@ export default function BatchesPage() {
                 <button type="button" onClick={() => setShowCreateModal(false)} style={{ flex: 1, padding: "11px", border: "1.5px solid var(--admin-card-border)", borderRadius: 10, background: "transparent", color: "var(--admin-text)", fontSize: 14, fontWeight: 600, cursor: "pointer" }}>
                   Cancel
                 </button>
-                <button type="submit" disabled={creating || !newName.trim()} style={{ flex: 1, padding: "11px", background: "#08BD80", color: "#fff", border: "none", borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: creating || !newName.trim() ? "not-allowed" : "pointer", opacity: creating || !newName.trim() ? 0.6 : 1 }}>
+                <button type="submit" disabled={creating || !newName.trim()} style={{ flex: 1, padding: "11px", background: "#2F9467", color: "#fff", border: "none", borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: creating || !newName.trim() ? "not-allowed" : "pointer", opacity: creating || !newName.trim() ? 0.6 : 1 }}>
                   {creating ? "Creating…" : "+ Create Batch"}
                 </button>
               </div>
@@ -183,7 +183,7 @@ export default function BatchesPage() {
           </select>
           <button
             onClick={() => setShowCreateModal(true)}
-            style={{ padding: "9px 20px", background: "#08BD80", border: "none", borderRadius: 10, color: "#fff", fontSize: 13, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}
+            style={{ padding: "9px 20px", background: "#2F9467", border: "none", borderRadius: 10, color: "#fff", fontSize: 13, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}
           >
             + Create Batch
           </button>

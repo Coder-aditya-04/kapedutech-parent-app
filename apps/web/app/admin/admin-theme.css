@@ -1,0 +1,441 @@
+/* ------------------------------------------------------------------
+   KAP Connect admin in the ERP's look (Aditya, 16 Dec 2026: "make it look
+   good like our ERP"). Same build as the ERP's styles/glass-light.css
+   ("Daylight glass") and styles/dark.css ("Midnight"):
+   - a soft pearl page with slow colour light behind frosted glass,
+   - a floating glass rail with coloured icon tiles and a stretchy pill,
+   - Plus Jakarta Sans, big confident numbers, calm colours,
+   - motion that stops under prefers-reduced-motion.
+   Pages keep using the --admin-* variables, so they follow both themes.
+   ------------------------------------------------------------------ */
+
+@property --gl { syntax: '<number>'; inherits: false; initial-value: 1; }
+
+.kap-admin {
+  --sidebar-width: 260px;
+  --admin-bg: #F6F5F1;
+  --admin-page-bg: #F6F5F1;
+  --admin-text: #1D2A22;
+  --admin-text-muted: #56625A;
+  --admin-text-faint: #7A847D;
+  --admin-card-bg: rgba(255, 255, 255, .62);
+  --admin-card-border: rgba(31, 52, 44, .085);
+  --admin-input-bg: rgba(244, 241, 234, .78);
+  --admin-input-border: rgba(31, 52, 44, .13);
+  --admin-accent: #1F8A5B;
+  --admin-accent-soft: rgba(47, 160, 104, .13);
+  --admin-accent-2: #5B6FD6;
+  --admin-glass-bg: rgba(255, 255, 255, .62);
+  --admin-glass-border: rgba(31, 52, 44, .085);
+  --admin-glass-shadow: inset 0 0 0 1px rgba(255, 255, 255, .9), 0 22px 46px -24px rgba(38, 60, 86, .26);
+  --admin-topbar-bg: rgba(246, 245, 241, .6);
+  --admin-topbar-border: rgba(31, 52, 44, .07);
+
+  --kap-ink: #1D2A22; --kap-muted: #56625A;
+  --kap-ok: #2F8A57; --kap-late: #C0492C; --kap-warn: #B07A10; --kap-track: rgba(29, 42, 34, .09);
+  --kap-okbg: rgba(47, 138, 87, .12); --kap-latebg: rgba(192, 73, 44, .11); --kap-warnbg: rgba(222, 164, 32, .16);
+  --kap-edge: rgba(255, 255, 255, .95); --kap-hair: rgba(31, 52, 44, .075);
+  --kap-top: linear-gradient(180deg, rgba(255, 255, 255, .75), rgba(255, 255, 255, 0) 38%);
+  --kap-sh: 0 1px 1px rgba(31, 52, 44, .04), 0 22px 46px -24px rgba(38, 60, 86, .26);
+  --kap-sh-up: 0 2px 2px rgba(31, 52, 44, .04), 0 32px 60px -26px rgba(38, 60, 86, .34);
+  --kap-card-sh: inset 0 0 0 1px var(--kap-edge), 0 0 0 1px var(--kap-hair), var(--kap-sh);
+  /* Tile glow colours (r, g, b); colour meanings as in the ERP:
+     sage = good / money in, coral = due, butter = pending, blue = people, lilac = tests. */
+  --g-sage: 96, 190, 130; --g-coral: 246, 128, 104; --g-butter: 240, 192, 60; --g-blue: 104, 150, 240; --g-lilac: 160, 128, 236; --g-teal: 70, 190, 190; --g-pink: 240, 120, 170;
+  --kap-pine: linear-gradient(140deg, #1F8A5B 0%, #17795F 45%, #145E6B 100%);
+  --kap-ease: cubic-bezier(.22, 1, .36, 1);
+  --kap-ease-io: cubic-bezier(.65, 0, .35, 1);
+
+  position: relative;
+  display: flex;
+  min-height: 100vh;
+  background: var(--admin-bg);
+  color: var(--admin-text);
+  font-family: var(--font-jakarta), "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
+  isolation: isolate;
+}
+.kap-admin * { font-family: inherit; }
+.kap-admin code, .kap-admin pre, .kap-admin kbd { font-family: var(--font-geist-mono), ui-monospace, monospace; }
+
+/* Midnight (dark) */
+.dark .kap-admin {
+  color-scheme: dark;
+  --admin-bg: #0B0E14;
+  --admin-page-bg: #0B0E14;
+  --admin-text: #ECEFF5;
+  --admin-text-muted: #A9B1C1;
+  --admin-text-faint: #7D879A;
+  --admin-card-bg: rgba(20, 25, 36, .72);
+  --admin-card-border: rgba(255, 255, 255, .07);
+  --admin-input-bg: rgba(255, 255, 255, .045);
+  --admin-input-border: rgba(255, 255, 255, .11);
+  --admin-accent: #2F9A6A;
+  --admin-accent-soft: rgba(126, 214, 167, .14);
+  --admin-accent-2: #A9B9FF;
+  --admin-glass-bg: rgba(20, 25, 36, .72);
+  --admin-glass-border: rgba(255, 255, 255, .07);
+  --admin-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 18px 40px -18px rgba(0, 0, 0, .7);
+  --admin-topbar-bg: rgba(11, 14, 20, .7);
+  --admin-topbar-border: rgba(255, 255, 255, .06);
+
+  --kap-ink: #ECEFF5; --kap-muted: #A9B1C1;
+  --kap-ok: #7ED6A7; --kap-late: #FF9A87; --kap-warn: #F3CF7A; --kap-track: rgba(255, 255, 255, .08);
+  --kap-okbg: rgba(126, 214, 167, .13); --kap-latebg: rgba(255, 154, 135, .13); --kap-warnbg: rgba(243, 207, 122, .12);
+  --kap-edge: rgba(255, 255, 255, .055); --kap-hair: rgba(255, 255, 255, .04);
+  --kap-top: linear-gradient(180deg, rgba(255, 255, 255, .03), rgba(255, 255, 255, 0) 40%);
+  --kap-sh: 0 18px 40px -18px rgba(0, 0, 0, .7);
+  --kap-sh-up: 0 26px 56px -20px rgba(0, 0, 0, .85);
+  --kap-card-sh: inset 0 1px 0 rgba(255, 255, 255, .05), inset 0 0 0 1px rgba(255, 255, 255, .055), var(--kap-sh);
+  --g-sage: 126, 214, 167; --g-coral: 255, 150, 130; --g-butter: 243, 207, 122; --g-blue: 150, 175, 255; --g-lilac: 196, 170, 255; --g-teal: 120, 215, 225; --g-pink: 255, 150, 200;
+  --kap-pine: linear-gradient(140deg, #1E5A45 0%, #133B33 55%, #10283A 100%);
+}
+
+/* 1. Light behind the glass: soft colour pools that drift slowly. */
+.kap-wash {
+  position: fixed; inset: -10vmax; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(36vmax 30vmax at 14% 8%, rgba(160, 222, 180, .70), transparent 68%),
+    radial-gradient(32vmax 26vmax at 92% 6%, rgba(255, 214, 140, .55), transparent 68%),
+    radial-gradient(40vmax 34vmax at 88% 94%, rgba(156, 192, 255, .60), transparent 68%),
+    radial-gradient(34vmax 30vmax at 8% 90%, rgba(206, 184, 255, .52), transparent 68%);
+  animation: kapWash 36s ease-in-out infinite alternate;
+}
+.dark .kap-wash {
+  background:
+    radial-gradient(900px 520px at 85% 0%, rgba(110, 140, 255, .13), transparent 60%),
+    radial-gradient(700px 480px at 20% 100%, rgba(126, 214, 167, .09), transparent 60%),
+    radial-gradient(500px 400px at 0% 10%, rgba(196, 170, 255, .06), transparent 60%);
+}
+@keyframes kapWash {
+  50% { transform: translate3d(-1.5vmax, 1.2vmax, 0) rotate(-1.5deg) scale(1.03); }
+  to { transform: translate3d(2.5vmax, -1.5vmax, 0) rotate(2deg) scale(1.05); }
+}
+
+/* 2. Every card the pages draw with --admin-card-bg becomes frosted glass. */
+.kap-admin :is([style*="--admin-card-bg"], [style*="--admin-glass-bg"], .glass-card, .kap-glass) {
+  background-image: var(--kap-top);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: var(--kap-card-sh);
+}
+.kap-admin :is([style*="--admin-card-bg"], [style*="--admin-glass-bg"])[style*="border-radius: 1"],
+.kap-admin :is([style*="--admin-card-bg"], [style*="--admin-glass-bg"])[style*="border-radius: 2"] {
+  border-color: transparent !important;
+}
+/* Small pieces inside cards (wells, chips) read as lighter glass. */
+.kap-admin [style*="--admin-card-bg"] [style*="background: var(--admin-input-bg)"] {
+  box-shadow: inset 0 0 0 1px var(--kap-hair);
+}
+/* Inputs and selects: soft glass fields with a visible focus ring. */
+.kap-admin :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]) {
+  font-family: inherit;
+}
+.kap-admin :is(input, select, textarea, button, a):focus-visible {
+  outline: 2px solid var(--admin-accent);
+  outline-offset: 2px;
+}
+.kap-admin table { font-variant-numeric: tabular-nums; }
+.kap-admin table tbody tr { transition: background-color .25s ease; }
+.kap-admin table tbody tr:hover { background-color: rgba(var(--g-sage), .07); }
+.kap-admin .admin-skeleton {
+  background: linear-gradient(90deg, rgba(29, 42, 34, .055) 0%, rgba(255, 255, 255, .55) 40%, rgba(29, 42, 34, .055) 80%);
+  background-size: 200% 100%; animation: kapShim 1s linear infinite; border-radius: 18px;
+}
+.dark .kap-admin .admin-skeleton {
+  background: linear-gradient(90deg, #141925 0%, #1C2230 40%, #141925 80%);
+  background-size: 200% 100%;
+}
+@keyframes kapShim { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+.kap-admin .hover-lift:hover { box-shadow: inset 0 0 0 1px var(--kap-edge), 0 0 0 1px var(--kap-hair), var(--kap-sh-up); }
+.kap-admin .gradient-text { background: none; -webkit-text-fill-color: currentColor; color: var(--admin-accent); }
+
+/* 3. Side rail: floating frosted glass with a bright edge. */
+.kap-admin .admin-sidebar.kap-rail {
+  top: 12px; left: 12px; bottom: 12px;
+  width: calc(var(--sidebar-width) - 24px);
+  border-radius: 26px;
+  border: 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .66), rgba(236, 246, 238, .55) 55%, rgba(238, 236, 252, .55));
+  -webkit-backdrop-filter: blur(26px) saturate(1.7); backdrop-filter: blur(26px) saturate(1.7);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .95), 0 0 0 1px var(--kap-hair), 0 30px 60px -30px rgba(38, 60, 86, .30);
+  color: var(--kap-ink);
+}
+.dark .kap-admin .admin-sidebar.kap-rail {
+  background: linear-gradient(180deg, rgba(22, 27, 40, .78), rgba(14, 18, 27, .78));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), inset 0 0 0 1px rgba(255, 255, 255, .06), 0 30px 60px -30px rgba(0, 0, 0, .9);
+}
+.kap-admin .admin-sidebar.kap-rail::before,
+.kap-admin .admin-sidebar.kap-rail::after { display: none; }
+.kap-admin .admin-main { margin-left: var(--sidebar-width); max-width: calc(100vw - var(--sidebar-width)); }
+
+.kap-brand { padding: 20px 18px 10px; display: flex; align-items: center; gap: 8px; }
+.kap-logo { width: 104px; height: auto; object-fit: contain; }
+.dark .kap-logo { filter: brightness(0) invert(1); opacity: .92; }
+.kap-brand-sub {
+  margin-left: auto; font-size: 11px; font-weight: 700; color: var(--kap-muted);
+  padding: 3px 9px; border-radius: 999px; background: rgba(255, 255, 255, .6); box-shadow: inset 0 0 0 1px var(--kap-hair);
+}
+.dark .kap-brand-sub { background: rgba(255, 255, 255, .06); }
+
+.kap-nav { position: relative; display: flex; flex-direction: column; gap: 2px; }
+.kap-navpill {
+  position: absolute; left: 0; right: 0; border-radius: 16px; pointer-events: none; z-index: 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .98), rgba(255, 255, 255, .80));
+  box-shadow: inset 0 0 0 1px #fff, 0 0 0 1px var(--kap-hair), 0 10px 24px -8px rgba(38, 60, 86, .22);
+}
+.dark .kap-navpill { background: rgba(255, 255, 255, .08); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), inset 0 0 0 1px rgba(255, 255, 255, .06); }
+.kap-navlink {
+  position: relative; z-index: 1; display: flex; align-items: center; gap: 11px;
+  padding: 8px 10px; border-radius: 16px; text-decoration: none;
+  font-size: 13.5px; font-weight: 600; color: var(--kap-muted);
+  transition: color .3s ease, transform .2s ease;
+}
+.kap-navlink:hover { color: var(--kap-ink); transform: translateX(2px); }
+.kap-navlink.on { color: var(--kap-ink); font-weight: 700; transform: none; }
+
+/* Coloured icon tiles (never a plain grey rail). */
+.kap-navico {
+  width: 30px; height: 30px; border-radius: 10px; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background-image: linear-gradient(160deg, rgba(255, 255, 255, .7), rgba(255, 255, 255, 0) 60%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .8), 0 6px 14px -8px rgba(38, 60, 86, .3);
+  transition: transform .3s var(--kap-ease);
+}
+.kap-navlink:hover .kap-navico, .kap-navlink.on .kap-navico { transform: scale(1.06); }
+.kap-tone-sage   { background-color: #DCE8D2; color: #2F6A45; }
+.kap-tone-coral  { background-color: #F8D5C6; color: #9A3B1F; }
+.kap-tone-butter { background-color: #F6E7AE; color: #7A5A0C; }
+.kap-tone-blue   { background-color: #D3E0EE; color: #2D4F7C; }
+.kap-tone-lilac  { background-color: #E4E0F0; color: #5A4790; }
+.kap-tone-teal   { background-color: #CDEBEA; color: #1D6664; }
+.kap-tone-pink   { background-color: #F6D6E4; color: #8E2F5C; }
+.dark .kap-navico { background-image: none; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); }
+.dark .kap-tone-sage   { background-color: rgba(126, 214, 167, .14); color: #9FE2BE; }
+.dark .kap-tone-coral  { background-color: rgba(255, 150, 130, .14); color: #FFB7A6; }
+.dark .kap-tone-butter { background-color: rgba(243, 207, 122, .13); color: #F3D58E; }
+.dark .kap-tone-blue   { background-color: rgba(150, 175, 255, .14); color: #B8C8FF; }
+.dark .kap-tone-lilac  { background-color: rgba(196, 170, 255, .14); color: #D2C2FF; }
+.dark .kap-tone-teal   { background-color: rgba(120, 215, 225, .13); color: #A6E6EC; }
+.dark .kap-tone-pink   { background-color: rgba(255, 150, 200, .13); color: #FFB8D9; }
+
+.kap-today {
+  margin: 6px 12px 8px; padding: 12px 14px; border-radius: 18px;
+  background:
+    radial-gradient(140% 120% at 0% 0%, rgba(var(--g-sage), .42), rgba(var(--g-sage), .05) 72%),
+    rgba(255, 255, 255, .5);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .95), 0 0 0 1px rgba(var(--g-sage), .16);
+}
+.dark .kap-today { background: radial-gradient(140% 120% at 0% 0%, rgba(var(--g-sage), .16), rgba(var(--g-sage), .02) 72%), rgba(255, 255, 255, .03); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); }
+.kap-today-k { font-size: 11px; font-weight: 700; color: var(--kap-muted); margin-bottom: 4px; }
+.kap-today-n { font-size: 24px; font-weight: 800; letter-spacing: -.03em; color: var(--kap-ink); line-height: 1; }
+.kap-today-of { font-size: 12px; font-weight: 600; color: var(--kap-muted); }
+.kap-today-pct { margin-left: auto; font-size: 12px; font-weight: 800; color: var(--kap-ok); }
+.kap-today-track { margin-top: 8px; height: 5px; border-radius: 999px; background: var(--kap-track); overflow: hidden; }
+.kap-today-track span { display: block; height: 100%; border-radius: 999px; background: var(--kap-ok); transform-origin: left; transition: transform .9s var(--kap-ease); }
+
+.kap-railfoot { padding: 8px 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.kap-me { display: flex; align-items: center; gap: 10px; padding: 4px 4px; }
+.kap-me-name { font-size: 13px; font-weight: 700; color: var(--kap-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kap-me-role { font-size: 11px; color: var(--kap-muted); }
+.kap-railbtn {
+  flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 8px 10px; border: 0; border-radius: 999px; cursor: pointer;
+  font-size: 12px; font-weight: 700; color: var(--kap-ink);
+  background: rgba(255, 255, 255, .62);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .95), 0 0 0 1px var(--kap-hair), 0 6px 16px -8px rgba(38, 60, 86, .18);
+  transition: transform .15s ease, background-color .3s ease;
+}
+.kap-railbtn:hover { background: rgba(255, 255, 255, .9); }
+.kap-railbtn:active { transform: scale(.95); }
+.dark .kap-railbtn { background: rgba(255, 255, 255, .06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); }
+.dark .kap-railbtn:hover { background: rgba(255, 255, 255, .1); }
+.kap-iconbtn { background: none; border: 0; padding: 7px; border-radius: 12px; cursor: pointer; color: var(--admin-text); display: flex; }
+
+/* 4. Page change: a short blur-in. Fill "backwards" leaves no transform behind. */
+.kap-page { animation: kapPageIn .42s var(--kap-ease) backwards; }
+@keyframes kapPageIn { from { opacity: 0; transform: translateY(8px); filter: blur(4px); } }
+
+/* 5. Segmented switch with the stretchy pill. */
+.kap-seg {
+  position: relative; display: inline-flex; gap: 2px; padding: 4px; border-radius: 999px;
+  background: rgba(255, 255, 255, .58);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .95), 0 0 0 1px var(--kap-hair);
+  max-width: 100%; overflow-x: auto; scrollbar-width: none;
+}
+.kap-seg::-webkit-scrollbar { display: none; }
+.dark .kap-seg { background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07); }
+.kap-seg-pill {
+  position: absolute; top: 4px; bottom: 4px; border-radius: 999px; pointer-events: none; z-index: 0;
+  background: var(--kap-ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 8px 18px -8px rgba(29, 42, 34, .45);
+}
+.kap-seg-btn {
+  position: relative; z-index: 1; border: 0; background: transparent; cursor: pointer; white-space: nowrap;
+  padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 700; color: var(--kap-muted);
+  transition: color .3s ease;
+}
+.kap-seg-btn:hover { color: var(--kap-ink); }
+.kap-seg-btn.on { color: #fff; }
+.dark .kap-seg-btn.on { color: #0B0E14; }
+
+/* 6. Pastel glass tiles: glass with one colour glowing from a corner. */
+.kap-tile {
+  --gl: 1;
+  position: relative; border-radius: 24px; padding: 18px 20px; overflow: hidden;
+  background:
+    radial-gradient(150% 115% at 0% 0%, rgba(var(--g), calc(.46 * var(--gl))), rgba(var(--g), .06) 72%),
+    radial-gradient(80% 70% at 110% 110%, rgba(var(--g), calc(.2 * var(--gl))), rgba(var(--g), 0) 62%),
+    linear-gradient(180deg, rgba(255, 255, 255, .55), rgba(255, 255, 255, 0) 40%),
+    rgba(255, 255, 255, .45);
+  -webkit-backdrop-filter: blur(22px) saturate(1.7); backdrop-filter: blur(22px) saturate(1.7);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .95), 0 0 0 1px rgba(var(--g), .16), 0 22px 46px -24px rgba(var(--g), .45);
+  transition: --gl .5s var(--kap-ease), transform .35s var(--kap-ease), box-shadow .35s var(--kap-ease);
+}
+.kap-tile:hover { --gl: 1.45; transform: translateY(-2px); }
+.dark .kap-tile {
+  background:
+    radial-gradient(150% 115% at 0% 0%, rgba(var(--g), calc(.16 * var(--gl))), rgba(var(--g), .02) 72%),
+    linear-gradient(180deg, rgba(255, 255, 255, .03), rgba(255, 255, 255, 0) 40%),
+    rgba(20, 25, 36, .72);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), inset 0 0 0 1px rgba(255, 255, 255, .055), 0 18px 40px -18px rgba(0, 0, 0, .7);
+}
+.kap-tile.t-sage { --g: var(--g-sage); } .kap-tile.t-coral { --g: var(--g-coral); } .kap-tile.t-butter { --g: var(--g-butter); }
+.kap-tile.t-blue { --g: var(--g-blue); } .kap-tile.t-lilac { --g: var(--g-lilac); } .kap-tile.t-teal { --g: var(--g-teal); }
+.kap-tile .kap-tile-ico { color: color-mix(in srgb, rgb(var(--g)) 70%, #1D2A22); }
+.dark .kap-tile .kap-tile-ico { color: rgb(var(--g)); }
+
+/* The one hero card per screen: glossy emerald to teal with a light sweep. */
+.kap-hero {
+  position: relative; overflow: hidden; isolation: isolate; border-radius: 28px; color: #F2FBF6;
+  background: radial-gradient(70% 90% at 100% 0%, rgba(160, 240, 210, .35), transparent 60%), var(--kap-pine);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 0 0 1px rgba(255, 255, 255, .14), 0 26px 56px -22px rgba(20, 110, 90, .55);
+}
+.dark .kap-hero { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), inset 0 0 0 1px rgba(255, 255, 255, .08), 0 26px 56px -22px rgba(0, 0, 0, .8); }
+.kap-hero::after {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .22) 50%, transparent 65%);
+  transform: translateX(-120%); animation: kapSweep 1.6s var(--kap-ease-io) .6s 1 both;
+}
+@keyframes kapSweep { to { transform: translateX(120%); } }
+
+/* Shared bits. */
+.kap-card {
+  border-radius: 24px; background: var(--admin-card-bg); background-image: var(--kap-top);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: var(--kap-card-sh);
+}
+.kap-h { margin: 0; font-size: 15px; font-weight: 800; letter-spacing: -.015em; color: var(--admin-text); }
+.kap-sub { margin: 2px 0 0; font-size: 12.5px; color: var(--admin-text-muted); }
+.kap-tag { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.kap-tag-ok { background: var(--kap-okbg); color: var(--kap-ok); }
+.kap-tag-late { background: var(--kap-latebg); color: var(--kap-late); }
+.kap-tag-warn { background: var(--kap-warnbg); color: var(--kap-warn); }
+.kap-tag-soft { background: var(--admin-input-bg); color: var(--admin-text-muted); box-shadow: inset 0 0 0 1px var(--kap-hair); }
+.kap-btn {
+  display: inline-flex; align-items: center; gap: 7px; border: 0; cursor: pointer; white-space: nowrap;
+  border-radius: 999px; padding: 9px 16px; font-size: 13px; font-weight: 700; text-decoration: none;
+  transition: transform .15s ease, background-color .3s ease, box-shadow .3s ease;
+}
+.kap-btn:active { transform: scale(.95); }
+.kap-btn-ink { background: var(--kap-ink); color: var(--admin-bg); background-image: linear-gradient(180deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, 0) 55%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 10px 22px -10px rgba(29, 42, 34, .55); }
+.kap-btn-line { background: rgba(255, 255, 255, .62); color: var(--admin-text); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .95), 0 0 0 1px var(--kap-hair), 0 6px 16px -8px rgba(38, 60, 86, .18); }
+.kap-btn-line:hover { background: rgba(255, 255, 255, .9); }
+.dark .kap-btn-line { background: rgba(255, 255, 255, .06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); }
+.dark .kap-btn-line:hover { background: rgba(255, 255, 255, .1); }
+.kap-rise { animation: kapRise .6s var(--kap-ease) both; }
+@keyframes kapRise { from { opacity: 0; transform: translateY(10px); } }
+.kap-growx { transform-origin: left; animation: kapGrowX .9s var(--kap-ease) both; }
+@keyframes kapGrowX { from { transform: scaleX(0); } }
+.kap-grow { transform-origin: bottom; animation: kapGrow .8s var(--kap-ease) both; }
+@keyframes kapGrow { from { transform: scaleY(0); } }
+.kap-draw { stroke-dasharray: 1200; stroke-dashoffset: 1200; animation: kapDraw 1.1s var(--kap-ease-io) .3s forwards; }
+@keyframes kapDraw { to { stroke-dashoffset: 0; } }
+.kap-pop { display: inline-block; animation: kapPop .45s cubic-bezier(.34, 1.56, .64, 1) both; }
+@keyframes kapPop { from { transform: scale(.5); opacity: 0; } }
+
+/* Theme switch grows as a circle from the button. */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-new(root) { animation: kapCircle .6s var(--kap-ease-io, cubic-bezier(.65, 0, .35, 1)); }
+@keyframes kapCircle {
+  from { clip-path: circle(0 at var(--vt-x, 50%) var(--vt-y, 50%)); }
+  to { clip-path: circle(150vmax at var(--vt-x, 50%) var(--vt-y, 50%)); }
+}
+
+/* Phones */
+@media (max-width: 768px) {
+  .kap-admin .admin-sidebar.kap-rail { top: 0; left: 0; bottom: 0; border-radius: 0 26px 26px 0; width: 270px; }
+  .kap-admin .admin-main { margin-left: 0; max-width: 100vw; }
+  .kap-admin .admin-topbar { background: var(--admin-topbar-bg); -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); box-shadow: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kap-admin *, .kap-admin *::before, .kap-admin *::after { animation: none !important; transition: none !important; }
+  .kap-wash { animation: none !important; }
+  ::view-transition-new(root) { animation: none; }
+}
+
+/* Print (PTM report): white paper, no rail, no glass. */
+@media print {
+  .kap-admin { background: #fff !important; }
+  .kap-wash, .admin-sidebar, .admin-topbar, .kap-noprint { display: none !important; }
+  .kap-admin .admin-main { margin: 0 !important; max-width: none !important; }
+  .kap-admin * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; animation: none !important; }
+  .kap-card, .kap-tile { break-inside: avoid; }
+}
+.kap-year { padding: 4px 12px 2px; }
+.kap-year select { border-radius: 999px !important; padding: 8px 12px !important; border: 0 !important; background: rgba(255, 255, 255, .62) !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .95), 0 0 0 1px var(--kap-hair); }
+.dark .kap-year select { background: rgba(255, 255, 255, .06) !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); }
+
+/* Login: floating pastel orbs behind a frosted white card. */
+.kap-login { align-items: center; justify-content: center; padding: 16px; overflow: hidden; }
+.kap-orb { position: fixed; border-radius: 50%; filter: blur(60px); opacity: .75; z-index: -1; pointer-events: none; animation: kapOrb 16s ease-in-out infinite alternate; }
+.kap-orb.o1 { width: 420px; height: 420px; left: 8%; top: 6%; background: #BFE3C8; }
+.kap-orb.o2 { width: 360px; height: 360px; right: 10%; top: 14%; background: #F8DDA8; animation-duration: 14s; }
+.kap-orb.o3 { width: 460px; height: 460px; right: 18%; bottom: -6%; background: #C6D6F7; animation-duration: 18s; }
+.kap-orb.o4 { width: 320px; height: 320px; left: 18%; bottom: 4%; background: #DCCFF6; animation-duration: 12s; }
+.dark .kap-orb { opacity: .18; }
+@keyframes kapOrb { to { transform: translate3d(40px, -30px, 0) scale(1.08); } }
+.kap-login-card {
+  width: 100%; max-width: 400px; padding: 34px 32px 26px; border-radius: 30px;
+  background: rgba(255, 255, 255, .62); background-image: var(--kap-top);
+  -webkit-backdrop-filter: blur(26px) saturate(1.7); backdrop-filter: blur(26px) saturate(1.7);
+  box-shadow: var(--kap-card-sh);
+}
+.dark .kap-login-card { background: rgba(20, 25, 36, .72); }
+.kap-login-h { margin: 22px 0 4px; font-size: 30px; font-weight: 800; letter-spacing: -.03em; color: var(--admin-text); }
+.kap-login-sub { margin: 0 0 22px; font-size: 14px; color: var(--admin-text-muted); }
+.kap-login-form { display: flex; flex-direction: column; gap: 14px; }
+.kap-field span { display: block; font-size: 13px; font-weight: 700; color: var(--admin-text); margin-bottom: 6px; }
+.kap-field input {
+  width: 100%; box-sizing: border-box; padding: 12px 16px; border-radius: 16px; border: 0; outline: none;
+  font-size: 14.5px; color: var(--admin-text); background: rgba(255, 255, 255, .75);
+  box-shadow: inset 0 0 0 1px var(--admin-input-border); transition: box-shadow .25s ease, background-color .25s ease;
+}
+.dark .kap-field input { background: rgba(255, 255, 255, .05); }
+.kap-field input:focus { box-shadow: inset 0 0 0 2px var(--admin-accent); background: #fff; }
+.dark .kap-field input:focus { background: rgba(255, 255, 255, .08); }
+.kap-field input[aria-invalid="true"] { box-shadow: inset 0 0 0 2px var(--kap-late); }
+.kap-login-err { font-size: 13px; font-weight: 600; color: var(--kap-late); background: var(--kap-latebg); padding: 8px 12px; border-radius: 12px; }
+.kap-login-go { justify-content: center; padding: 13px 18px; font-size: 14.5px; margin-top: 4px; }
+.kap-login-go:disabled { opacity: .6; cursor: default; }
+.kap-login-note { margin: 4px 0 0; font-size: 12px; color: var(--admin-text-faint); text-align: center; }
+.kap-admin .kap-field input:focus-visible { outline: none; }
+
+/* Dashboard: one attendance ring per batch. */
+.kap-rings { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; }
+.kap-ring {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 10px 14px; border: 0; cursor: pointer;
+  border-radius: 20px; background: var(--admin-input-bg); box-shadow: inset 0 0 0 1px var(--kap-hair);
+  font: inherit; color: inherit; transition: transform .3s var(--kap-ease), box-shadow .3s ease;
+}
+.kap-ring:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1px var(--kap-hair), 0 16px 30px -18px rgba(38, 60, 86, .35); }
+.kap-ring-dial { position: relative; width: 96px; height: 96px; margin-bottom: 6px; }
+.kap-ring-arc { stroke-dashoffset: var(--ring-off); animation: kapRing 1.1s var(--kap-ease) both; }
+@keyframes kapRing { from { stroke-dashoffset: var(--ring-c); } }
+.kap-ring-n { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 800; letter-spacing: -.03em; color: var(--admin-text); }
+.kap-ring-n small { font-size: 12px; font-weight: 700; opacity: .7; margin-left: 1px; }
+.kap-ring-name { font-size: 13px; font-weight: 700; color: var(--admin-text); text-align: center; line-height: 1.25; max-width: 100%; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.kap-ring-sub { font-size: 11.5px; color: var(--admin-text-muted); margin-bottom: 4px; }
+.kap-ring .kap-tag { font-size: 11px; padding: 2px 9px; }
