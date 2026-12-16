@@ -5,6 +5,8 @@ import { usePolling } from "@/lib/usePolling";
 import { useAdminYear } from "@/lib/useAdminYear";
 import { sessionOfRoll } from "@/lib/academic-year";
 import ErpSyncBar from "../ErpSyncBar";
+import { useAdminMe } from "@/lib/useAdminMe";
+import { canEditStudents } from "@/lib/admin-roles";
 
 type Student = { id: string; name: string; enrollmentNo: string; batch: string; center: string; erpAdmissionId?: string | null; parent: { phone: string; name: string; email?: string | null } };
 type Batch = { id: string; name: string };
@@ -104,6 +106,10 @@ function FormFields({ values, onChange }: { values: Record<string, string>; onCh
 }
 
 export default function StudentsPage() {
+  const me = useAdminMe();
+  // Faculty / counsellor logins only look; the server refuses their edits too.
+  const canEdit = !!me && canEditStudents(me.role);
+  const canAdmin = !!me && (me.role === "owner" || me.role === "admin");
   const [students, setStudents] = useState<Student[]>([]);
   const [batches, setBatches] = useState<Batch[]>([]);
   const [loading, setLoading] = useState(true);
@@ -298,23 +304,23 @@ export default function StudentsPage() {
           <p style={{ color: "var(--admin-text-muted)", marginTop: 4, fontSize: 14, margin: "4px 0 0" }}>{loading ? "Loading..." : `${displayStudents.length} of ${students.length} student${students.length !== 1 ? "s" : ""}${center !== "All" ? ` · ${center}` : ""}${filterBatch !== "All" ? ` · ${filterBatch}` : ""}${year ? ` · Academic year ${year}` : ""}`}</p>
         </div>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-          {someSelected && (
+          {canAdmin && someSelected && (
             <button onClick={() => setShowBulkDelete(true)} style={{ display: "flex", alignItems: "center", gap: 6, padding: "9px 18px", border: "1px solid #FCA5A5", borderRadius: 100, background: "#FFF5F5", color: "#DC2626", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
               Delete Selected ({selected.size})
             </button>
           )}
-          <button onClick={() => setShowImport(true)} style={{ display: "flex", alignItems: "center", gap: 6, padding: "9px 18px", border: "1px solid #059669", borderRadius: 100, background: "#ECFDF5", color: "#059669", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
+          {canEdit && <button onClick={() => setShowImport(true)} style={{ display: "flex", alignItems: "center", gap: 6, padding: "9px 18px", border: "1px solid #059669", borderRadius: 100, background: "#ECFDF5", color: "#059669", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
             Import CSV
-          </button>
-          <Link href="/admin/students/duplicates" style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--admin-card-bg)", color: "var(--admin-text)", border: "1.5px solid var(--admin-card-border)", borderRadius: 100, padding: "9px 18px", fontSize: 14, fontWeight: 500, textDecoration: "none" }}>
+          </button>}
+          {canAdmin && <Link href="/admin/students/duplicates" style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--admin-card-bg)", color: "var(--admin-text)", border: "1.5px solid var(--admin-card-border)", borderRadius: 100, padding: "9px 18px", fontSize: 14, fontWeight: 500, textDecoration: "none" }}>
             Duplicates
-          </Link>
-          <button onClick={() => setShowModal(true)} style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--admin-accent)", color: "#fff", border: "none", borderRadius: 100, padding: "9px 18px", fontSize: 14, fontWeight: 500, cursor: "pointer" }}>
+          </Link>}
+          {canEdit && <button onClick={() => setShowModal(true)} style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--admin-accent)", color: "#fff", border: "none", borderRadius: 100, padding: "9px 18px", fontSize: 14, fontWeight: 500, cursor: "pointer" }}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             Add Student
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -409,14 +415,14 @@ export default function StudentsPage() {
                       }
                     </td>
                     <td style={{ ...S.td, paddingRight: 12 }}>
-                      <div style={{ display: "flex", gap: 5 }}>
+                      {canEdit && <div style={{ display: "flex", gap: 5 }}>
                         <button onClick={() => openEdit(s)} style={{ width: 28, height: 28, border: "1px solid var(--admin-card-border)", borderRadius: 7, background: "var(--admin-card-bg)", color: "#4F46E5", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
                           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                         </button>
-                        <button onClick={() => setDeleteStudent(s)} style={{ width: 28, height: 28, border: "1px solid #FCA5A5", borderRadius: 7, background: "#FFF5F5", color: "#DC2626", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                        {canAdmin && <button onClick={() => setDeleteStudent(s)} style={{ width: 28, height: 28, border: "1px solid #FCA5A5", borderRadius: 7, background: "#FFF5F5", color: "#DC2626", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
                           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
-                        </button>
-                      </div>
+                        </button>}
+                      </div>}
                     </td>
                   </tr>
                 );

@@ -40,7 +40,7 @@ describe("admin session cookie", () => {
   it("reads a user session from the database", async () => {
     userFind.mockResolvedValue(priya);
     const s = createAdminSession("u1", 3)!;
-    expect(await readAdminSession(s.value)).toMatchObject({ userId: "u1", name: "Priya", role: "staff" });
+    expect(await readAdminSession(s.value)).toMatchObject({ userId: "u1", name: "Priya", role: "admin" }); // legacy "staff" logins are admins
   });
 
   it("stops working when the user is disabled", async () => {

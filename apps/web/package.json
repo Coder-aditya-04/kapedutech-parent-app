@@ -23,6 +23,7 @@
     "qrcode": "^1.5.4",
     "react": "19.2.4",
     "react-dom": "19.2.4",
+    "read-excel-file": "^9.3.29",
     "recharts": "^3.8.1"
   },
   "devDependencies": {

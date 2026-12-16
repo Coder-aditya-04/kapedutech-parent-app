@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
+import type { AdminRole } from "@/lib/admin-roles";
 
-export type AdminMe = { id: string; name: string; username: string; role: "owner" | "staff" };
+export type AdminMe = { id: string; name: string; username: string; role: AdminRole };
 
 let cached: Promise<AdminMe | null> | null = null;
 

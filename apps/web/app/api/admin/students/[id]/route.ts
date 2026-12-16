@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { auditAdmin } from "@/lib/admin-audit";
+import { hideQrFor } from "@/lib/admin-session";
 
 export async function GET(
   request: NextRequest,
@@ -14,7 +15,7 @@ export async function GET(
     const { id } = await params;
     const student = await prisma.student.findUnique({ where: { id }, include: { parent: true } });
     if (!student) return Response.json({ message: "Student not found" }, { status: 404 });
-    return Response.json(student);
+    return Response.json((await hideQrFor(request, [student]))[0]);
   } catch (e) {
     console.error("[admin-student-get]", e);
     return Response.json({ message: "Internal server error" }, { status: 500 });

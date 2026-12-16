@@ -1,11 +1,12 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { useAdminMe } from "@/lib/useAdminMe";
+import { ADMIN_ROLES, ROLE_HINT, ROLE_LABEL, normaliseRole } from "@/lib/admin-roles";
 
 // Owner-only page (proxy.ts + the API both check): one login per person.
 
 type User = {
-  id: string; username: string; name: string; role: "owner" | "staff"; active: boolean;
+  id: string; username: string; name: string; role: string; active: boolean;
   createdAt: string; createdBy: string; lastLoginAt: string | null;
 };
 
@@ -31,7 +32,7 @@ export default function UsersPage() {
   const [ready, setReady] = useState(true);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null);
-  const [form, setForm] = useState({ name: "", username: "", role: "staff", password: "" });
+  const [form, setForm] = useState({ name: "", username: "", role: "faculty", password: "" });
   const [saving, setSaving] = useState(false);
   const [resetFor, setResetFor] = useState<User | null>(null);
   const [newPw, setNewPw] = useState("");
@@ -57,7 +58,7 @@ export default function UsersPage() {
     const res = await fetch("/api/admin/users", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
     const d = (await res.json().catch(() => ({}))) as { message?: string };
     setSaving(false);
-    if (res.ok) { say(`Login for ${form.name} added`, true); setForm({ name: "", username: "", role: "staff", password: "" }); void load(); }
+    if (res.ok) { say(`Login for ${form.name} added`, true); setForm({ name: "", username: "", role: "faculty", password: "" }); void load(); }
     else say(d.message ?? "Could not add the login", false);
   }
 
@@ -96,9 +97,9 @@ export default function UsersPage() {
         </label>
         <label style={{ fontSize: 12, color: "var(--admin-text-muted)", fontWeight: 600 }}>Role
           <select style={inp} value={form.role} onChange={e => setForm(f => ({ ...f, role: e.target.value }))}>
-            <option value="staff">Staff</option>
-            <option value="owner">Owner (full access)</option>
+            {ADMIN_ROLES.map(r => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
           </select>
+          <span style={{ display: "block", fontWeight: 400, fontSize: 11, marginTop: 4, color: "var(--admin-text-faint)" }}>{ROLE_HINT[normaliseRole(form.role)]}</span>
         </label>
         <label style={{ fontSize: 12, color: "var(--admin-text-muted)", fontWeight: 600 }}>Password (min 8)
           <input style={inp} type="text" value={form.password} onChange={e => setForm(f => ({ ...f, password: e.target.value }))} required minLength={8} autoComplete="new-password" />
@@ -115,10 +116,11 @@ export default function UsersPage() {
                 <td style={{ ...td, fontWeight: 600 }}>{u.name}</td>
                 <td style={{ ...td, fontFamily: "ui-monospace, monospace", fontSize: 12 }}>{u.username}</td>
                 <td style={td}>
-                  <select value={u.role} disabled={u.id === me?.id}
-                    onChange={e => void patch(u, { role: e.target.value }, `${u.name} is now ${e.target.value}`)}
+                  <select value={normaliseRole(u.role)} disabled={u.id === me?.id}
+                    title={ROLE_HINT[normaliseRole(u.role)]}
+                    onChange={e => void patch(u, { role: e.target.value }, `${u.name} is now ${ROLE_LABEL[normaliseRole(e.target.value)]}`)}
                     style={{ ...inp, width: "auto", padding: "5px 8px" }}>
-                    <option value="staff">Staff</option><option value="owner">Owner</option>
+                    {ADMIN_ROLES.map(r => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
                   </select>
                 </td>
                 <td style={{ ...td, color: "var(--admin-text-muted)" }}>{when(u.lastLoginAt)}</td>

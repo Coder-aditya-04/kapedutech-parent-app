@@ -2,6 +2,9 @@
 import React, { useEffect, useState, useCallback, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { usePolling } from "@/lib/usePolling";
+import Link from "next/link";
+import { useAdminMe } from "@/lib/useAdminMe";
+import { canManageResults } from "@/lib/admin-roles";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from "recharts";
@@ -78,6 +81,8 @@ function scoreColor(pct: number) {
 }
 
 function AnalyticsView({ test, center, onBack }: { test: TestMeta; center: string; onBack: () => void }) {
+  const me = useAdminMe();
+  const canManage = !!me && canManageResults(me.role);
   const [results, setResults] = useState<TestResultRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterBatch, setFilterBatch] = useState("All");
@@ -180,7 +185,7 @@ function AnalyticsView({ test, center, onBack }: { test: TestMeta; center: strin
             ))}
           </div>
         )}
-        <button
+        {canManage && <button
           onClick={() => setEditing(e => !e)}
           style={{
             border: `1px solid ${editing ? "#DC2626" : "var(--admin-card-border)"}`,
@@ -188,7 +193,7 @@ function AnalyticsView({ test, center, onBack }: { test: TestMeta; center: strin
             borderRadius: 8, padding: "6px 14px", cursor: "pointer",
             fontSize: 13, color: editing ? "#DC2626" : "var(--admin-text-muted)", fontWeight: 600,
           }}
-        >{editing ? "✓ Done" : "✎ Edit"}</button>
+        >{editing ? "✓ Done" : "✎ Edit"}</button>}
       </div>
 
       {/* Summary stat cards */}
@@ -310,6 +315,14 @@ function AnalyticsView({ test, center, onBack }: { test: TestMeta; center: strin
 const CENTERS = ["All", "College Road", "Nashik Road"];
 
 function ResultsPageInner() {
+  const me = useAdminMe();
+  // Faculty / counsellor logins only view results; the server refuses uploads too.
+  const canManage = !!me && canManageResults(me.role);
+  // Rank lists made with the result maker (published ones; every role may print them).
+  const [sheets, setSheets] = useState<{ id: string; name: string; testDate: string }[]>([]);
+  useEffect(() => {
+    fetch("/api/admin/results/sheet").then(r => (r.ok ? r.json() : [])).then(setSheets).catch(() => {});
+  }, []);
   const searchParams = useSearchParams();
   const [students, setStudents] = useState<Student[]>([]);
   const [tests, setTests] = useState<TestMeta[]>([]);
@@ -638,15 +651,37 @@ function ResultsPageInner() {
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 24 }}>
         <div>
           <h1 style={{ fontSize: 28, fontWeight: 700, color: "var(--admin-text)", margin: 0 }}>Results</h1>
-          <p style={{ color: "var(--admin-text-muted)", marginTop: 4, fontSize: 14 }}>Upload test results and view per-test analytics</p>
+          <p style={{ color: "var(--admin-text-muted)", marginTop: 4, fontSize: 14 }}>{canManage ? "Make results from the OMR export, or upload a finished sheet" : "Test results and per-test analytics"}</p>
         </div>
-        <button
-          onClick={() => setShowUploadModal(true)}
-          style={{ padding: "10px 22px", background: "var(--admin-accent)", border: "none", borderRadius: 10, color: "#fff", fontSize: 14, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}
-        >
-          + Upload Result
-        </button>
+        {canManage && <div style={{ display: "flex", gap: 8 }}>
+          <Link href="/admin/results/maker"
+            style={{ padding: "10px 22px", background: "var(--admin-accent)", borderRadius: 10, color: "#fff", fontSize: 14, fontWeight: 700, whiteSpace: "nowrap", textDecoration: "none" }}>
+            Result maker
+          </Link>
+          <button
+            onClick={() => setShowUploadModal(true)}
+            style={{ padding: "10px 18px", background: "var(--admin-input-bg)", border: "1px solid var(--admin-card-border)", borderRadius: 10, color: "var(--admin-text)", fontSize: 14, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}
+          >
+            Upload finished result
+          </button>
+        </div>}
       </div>
+
+      {sheets.length > 0 && (
+        <div style={{ marginBottom: 22 }}>
+          <div style={{ fontSize: 15, fontWeight: 700, color: "var(--admin-text)", marginBottom: 10 }}>Rank lists</div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {sheets.slice(0, 12).map(t => (
+              <a key={t.id} href={`/admin/results/print/${t.id}`} target="_blank" rel="noreferrer"
+                style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "8px 14px", borderRadius: 100, border: "1px solid var(--admin-card-border)", background: "var(--admin-card-bg)", color: "var(--admin-text)", fontSize: 13, fontWeight: 600, textDecoration: "none" }}>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 6 2 18 2 18 9" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect x="6" y="14" width="12" height="8" /></svg>
+                {t.name}
+                <span style={{ fontSize: 11, color: "var(--admin-text-faint)", fontWeight: 500 }}>{new Date(t.testDate).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</span>
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
         <span style={{ fontSize: 15, fontWeight: 700, color: "var(--admin-text)" }}>Uploaded Tests</span>
@@ -679,9 +714,9 @@ function ResultsPageInner() {
           <p style={{ fontSize: 40, margin: "0 0 10px" }}>📋</p>
           <p style={{ margin: 0, fontWeight: 700, color: "var(--admin-text)", fontSize: 15 }}>No tests uploaded yet</p>
           <p style={{ margin: "5px 0 16px", color: "var(--admin-text-faint)", fontSize: 13 }}>Click the button below to upload your first result</p>
-          <button onClick={() => setShowUploadModal(true)} style={{ padding: "10px 22px", background: "var(--admin-accent)", border: "none", borderRadius: 10, color: "#fff", fontSize: 14, fontWeight: 600, cursor: "pointer" }}>
+{canManage && <button onClick={() => setShowUploadModal(true)} style={{ padding: "10px 22px", background: "var(--admin-accent)", border: "none", borderRadius: 10, color: "#fff", fontSize: 14, fontWeight: 600, cursor: "pointer" }}>
             + Upload Result
-          </button>
+          </button>}
         </div>
       ) : (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12 }}>
@@ -697,11 +732,11 @@ function ResultsPageInner() {
                       <p style={{ margin: 0, fontWeight: 700, fontSize: 14, color: "var(--admin-text)", lineHeight: 1.3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.testName}</p>
                       <p style={{ margin: "3px 0 0", fontSize: 11, color: "var(--admin-text-faint)" }}>{fmtDate}</p>
                     </div>
-                    <button
+                    {canManage && <button
                       onClick={() => setDeleteTarget(t)}
                       style={{ border: "none", background: "rgba(220,38,38,0.07)", color: "#EF4444", borderRadius: 7, width: 26, height: 26, cursor: "pointer", fontSize: 12, flexShrink: 0, marginLeft: 6, lineHeight: "26px", textAlign: "center" as const }}
                       title="Delete test"
-                    >🗑</button>
+                    >🗑</button>}
                   </div>
                   <span style={{ display: "inline-block", background: `${accent}18`, color: accent, borderRadius: 100, padding: "2px 9px", fontSize: 11, fontWeight: 700, marginBottom: 12, alignSelf: "flex-start" }}>
                     {t.count} students

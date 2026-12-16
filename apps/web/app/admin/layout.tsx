@@ -6,6 +6,7 @@ import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import YearPicker from "./YearPicker";
 import { useAdminMe, resetAdminMe } from "@/lib/useAdminMe";
+import { canOpenPage, ROLE_LABEL } from "@/lib/admin-roles";
 
 const NAV = [
   {
@@ -27,6 +28,10 @@ const NAV = [
   {
     href: "/admin/results", label: "Results",
     icon: <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>,
+  },
+  {
+    href: "/admin/results/maker", label: "Result maker",
+    icon: <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M9 15l2 2 4-4"/></svg>,
   },
   {
     href: "/admin/analytics", label: "Analytics",
@@ -61,7 +66,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [darkMode, setDarkMode] = useState(false);
   const [sideStats, setSideStats] = useState<{ present: number; total: number } | null>(null);
   const me = useAdminMe();
-  const nav = me?.role === "owner" ? [...NAV, ...OWNER_NAV] : NAV;
+  // Only the pages this login's role may open (proxy.ts enforces the same rules).
+  const nav = me ? [...NAV, ...OWNER_NAV].filter(n => canOpenPage(me.role, n.href)) : NAV.filter(n => n.href !== "/admin/settings" && n.href !== "/admin/qr-codes");
 
   useEffect(() => {
     const saved = localStorage.getItem("admin_dark_mode") === "true";
@@ -114,7 +120,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   if (pathname === "/admin") return <>{children}</>;
 
-  const activeLabel = nav.find(n => pathname.startsWith(n.href))?.label ?? "Admin";
+  const activeLabel = [...nav].sort((a, b) => b.href.length - a.href.length).find(n => pathname.startsWith(n.href))?.label ?? "Admin";
 
   return (
     <div style={{ display: "flex", minHeight: "100vh", fontFamily: "var(--font-geist-sans,'Geist',system-ui,sans-serif)", background: "var(--admin-bg)" }}>
@@ -144,7 +150,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <nav style={{ flex: 1, padding: "12px 10px 8px", display: "flex", flexDirection: "column", gap: 2 }}>
           <div style={{ fontSize: 9, fontWeight: 700, color: "rgba(255,255,255,0.28)", letterSpacing: 1.5, textTransform: "uppercase", padding: "4px 8px 8px" }}>Navigation</div>
           {nav.map(item => {
-            const active = pathname.startsWith(item.href);
+            const active = pathname.startsWith(item.href) && !nav.some(o => o.href.length > item.href.length && o.href.startsWith(item.href) && pathname.startsWith(o.href));
             return (
               <Link key={item.href} href={item.href} style={{ textDecoration: "none" }}>
                 <motion.div
@@ -184,7 +190,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         {me && (
           <div style={{ margin: "0 10px 8px", padding: "8px 12px", fontSize: 11, color: "rgba(255,255,255,0.45)" }}>
             Signed in as <span style={{ color: "rgba(255,255,255,0.8)", fontWeight: 600 }}>{me.name}</span>
-            {me.role === "owner" ? " · Owner" : ""}
+            {` · ${ROLE_LABEL[me.role]}`}
           </div>
         )}
 
@@ -230,8 +236,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#08BD80" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
               </div>
               <div>
-                <div style={{ fontSize: 12, color: "#fff", fontWeight: 600, lineHeight: 1.2 }}>Admin</div>
-                <div style={{ fontSize: 10, color: "rgba(255,255,255,0.35)" }}>Signed in</div>
+                <div style={{ fontSize: 12, color: "#fff", fontWeight: 600, lineHeight: 1.2 }}>{me?.name ?? "Admin"}</div>
+                <div style={{ fontSize: 10, color: "rgba(255,255,255,0.35)" }}>{me ? ROLE_LABEL[me.role] : "Signed in"}</div>
               </div>
               {/* Live indicator */}
               <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 4 }}>

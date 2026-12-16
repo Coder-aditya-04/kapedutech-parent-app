@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { ADMIN_COOKIE, readAdminSession } from "@/lib/admin-session";
+import { canCallApi, canOpenPage } from "@/lib/admin-roles";
 
 // Gate for the admin portal and admin API.
 //
@@ -22,6 +23,11 @@ export async function proxy(request: NextRequest) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
     if (!secret) return NextResponse.json({ message: "Server not configured" }, { status: 503 });
+    // A signed-in person may only call what their role allows (lib/admin-roles.ts).
+    // Server-to-server calls with the real secret are not limited.
+    if (session && !secretOk && !canCallApi(session.role, pathname, request.method)) {
+      return NextResponse.json({ message: "Your login does not have access to this." }, { status: 403 });
+    }
     const headers = new Headers(request.headers);
     headers.set("x-admin-secret", secret);
     return NextResponse.next({ request: { headers } });
@@ -35,8 +41,8 @@ export async function proxy(request: NextRequest) {
   if (!session) {
     return NextResponse.redirect(new URL("/admin", request.url));
   }
-  // Login history and Users are for owner logins only.
-  if ((pathname.startsWith("/admin/activity") || pathname.startsWith("/admin/users")) && session.role !== "owner") {
+  // Each role only opens its own pages (Users / Login history: owner only).
+  if (!canOpenPage(session.role, pathname)) {
     return NextResponse.redirect(new URL("/admin/dashboard", request.url));
   }
   return NextResponse.next();

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { normaliseRole, type AdminRole } from "@/lib/admin-roles";
 import { prisma } from "@/lib/prisma";
 import {
   ADMIN_COOKIE, ENV_OWNER_ID, adminLoginConfigured, cleanUsername, createAdminSession, envOwnerPassword,
@@ -40,7 +41,7 @@ export async function POST(request: NextRequest) {
   await new Promise(r => setTimeout(r, 300));
 
   let session: { value: string; expires: Date } | null = null;
-  let who: { id: string; name: string; role: "owner" | "staff" } | null = null;
+  let who: { id: string; name: string; role: AdminRole } | null = null;
 
   if (username === ENV_OWNER_ID) {
     const ownerPw = envOwnerPassword();
@@ -57,7 +58,7 @@ export async function POST(request: NextRequest) {
   } else {
     const user = await prisma.adminUser.findUnique({ where: { username } }).catch(() => null);
     if (user && user.active && (await verifyPassword(password, user.passwordHash))) {
-      who = { id: user.id, name: user.name, role: user.role === "owner" ? "owner" : "staff" };
+      who = { id: user.id, name: user.name, role: normaliseRole(user.role) };
       session = createAdminSession(user.id, user.sessionVersion);
       await prisma.adminUser.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } }).catch(() => {});
     }

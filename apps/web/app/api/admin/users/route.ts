@@ -4,6 +4,7 @@ import { requireAdmin } from "@/lib/auth";
 import { cleanAdminName, cleanUsername, requireOwner, validUsername } from "@/lib/admin-session";
 import { hashPassword, MIN_PASSWORD_LENGTH } from "@/lib/admin-password";
 import { auditAdmin } from "@/lib/admin-audit";
+import { parseRole } from "@/lib/admin-roles";
 
 const SELECT = { id: true, username: true, name: true, role: true, active: true, createdAt: true, createdBy: true, lastLoginAt: true } as const;
 
@@ -32,9 +33,10 @@ export async function POST(request: NextRequest) {
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   const name = cleanAdminName(body["name"]);
   const username = cleanUsername(body["username"]);
-  const role = body["role"] === "owner" ? "owner" : "staff";
+  const role = parseRole(body["role"]);
   const password = typeof body["password"] === "string" ? body["password"] : "";
 
+  if (!role) return NextResponse.json({ message: "Pick a role." }, { status: 400 });
   if (name.length < 2) return NextResponse.json({ message: "Enter the person's name." }, { status: 400 });
   if (!validUsername(username)) {
     return NextResponse.json({ message: "Username: 3-30 small letters, numbers, dot, dash or underscore." }, { status: 400 });
