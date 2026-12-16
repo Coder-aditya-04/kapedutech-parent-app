@@ -3,7 +3,7 @@
 // Prisma schema is pushed) is swallowed and logged to the server console.
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { ADMIN_COOKIE, readAdminSession, type AdminRole } from "@/lib/admin-session";
+import { sessionFromRequest, type AdminRole } from "@/lib/admin-session";
 
 export function clientIp(request: NextRequest): string {
   const fwd = request.headers.get("x-forwarded-for");
@@ -17,6 +17,7 @@ export function clientAgent(request: NextRequest): string {
 
 type Entry = {
   action: string;
+  actorId?: string;
   actorName?: string;
   role?: AdminRole | "";
   target?: string;
@@ -28,6 +29,7 @@ export async function writeAudit(request: NextRequest, entry: Entry): Promise<vo
     await prisma.adminAuditLog.create({
       data: {
         action: entry.action,
+        actorId: entry.actorId ?? "",
         actorName: (entry.actorName ?? "").slice(0, 40),
         role: entry.role ?? "",
         ip: clientIp(request),
@@ -52,25 +54,33 @@ export async function auditAdmin(
   target = "",
   detail?: Record<string, unknown>
 ): Promise<void> {
-  const session = await readAdminSession(request.cookies.get(ADMIN_COOKIE)?.value);
+  const session = await sessionFromRequest(request);
   await writeAudit(request, {
     action,
     target,
     detail,
+    actorId: session?.userId ?? "",
     actorName: session?.name ?? "system",
     role: session?.role ?? "",
   });
 }
 
-/** Failed sign-ins from this IP in the last `minutes` (0 if the table is missing). */
-export async function recentFailedLogins(request: NextRequest, minutes = 15): Promise<number> {
+/**
+ * Failed sign-ins in the last `minutes`, from this IP and for this username
+ * (0 when the table is missing).
+ */
+export async function recentFailedLogins(
+  request: NextRequest,
+  username: string,
+  minutes = 15
+): Promise<{ byIp: number; byUser: number }> {
   const ip = clientIp(request);
-  if (!ip) return 0;
-  try {
-    return await prisma.adminAuditLog.count({
-      where: { action: "login_failed", ip, at: { gte: new Date(Date.now() - minutes * 60_000) } },
-    });
-  } catch {
-    return 0;
-  }
+  const since = new Date(Date.now() - minutes * 60_000);
+  const count = (where: object) =>
+    prisma.adminAuditLog.count({ where: { action: "login_failed", at: { gte: since }, ...where } }).catch(() => 0);
+  const [byIp, byUser] = await Promise.all([
+    ip ? count({ ip }) : Promise.resolve(0),
+    username ? count({ target: `user:${username}` }) : Promise.resolve(0),
+  ]);
+  return { byIp, byUser };
 }

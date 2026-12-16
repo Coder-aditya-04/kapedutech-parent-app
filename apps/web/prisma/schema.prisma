@@ -126,6 +126,7 @@ model AdminAuditLog {
   id        String   @id @default(cuid())
   at        DateTime @default(now())
   action    String   // e.g. login, login_failed, logout, student.update
+  actorId   String   @default("") // AdminUser.id, "owner" for the env owner login
   actorName String   @default("")
   role      String   @default("") // owner | staff | "" when unknown
   ip        String   @default("")
@@ -136,4 +137,20 @@ model AdminAuditLog {
   @@index([at])
   @@index([action, at])
   @@index([ip, at])
+}
+
+// One login per person for the admin portal (Login history > Users, owner
+// only). Disabled users cannot sign in; bumping sessionVersion signs that
+// person out everywhere (on disable and on password reset).
+model AdminUser {
+  id             String    @id @default(cuid())
+  username       String    @unique // lowercase
+  name           String
+  role           String    @default("staff") // owner | staff
+  passwordHash   String
+  active         Boolean   @default(true)
+  sessionVersion Int       @default(1)
+  createdAt      DateTime  @default(now())
+  createdBy      String    @default("")
+  lastLoginAt    DateTime?
 }

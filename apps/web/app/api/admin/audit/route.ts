@@ -1,17 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
-import { ADMIN_COOKIE, readAdminSession } from "@/lib/admin-session";
+import { requireOwner } from "@/lib/admin-session";
 
 // GET /api/admin/audit?action=login&q=name&before=<iso>&limit=100
 // Owner only: the admin login and activity history.
 export async function GET(request: NextRequest) {
   const denied = requireAdmin(request);
   if (denied) return denied;
-  const session = await readAdminSession(request.cookies.get(ADMIN_COOKIE)?.value);
-  if (session?.role !== "owner") {
-    return NextResponse.json({ message: "Only the owner login can see login history." }, { status: 403 });
-  }
+  const owner = await requireOwner(request);
+  if (owner instanceof Response) return owner;
 
   const sp = request.nextUrl.searchParams;
   const limit = Math.min(Math.max(Number(sp.get("limit")) || 100, 1), 500);
