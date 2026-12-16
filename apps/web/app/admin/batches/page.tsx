@@ -1,40 +1,20 @@
 "use client";
-import React, { useEffect, useState, useCallback, useRef } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { usePolling } from "@/lib/usePolling";
 import { useAdminYear } from "@/lib/useAdminYear";
-import { motion, AnimatePresence } from "framer-motion";
+import { Icon, CountUp, SegPill, TickDial } from "../ui";
+import { PageHead, Tile, Toast, Sheet, Empty, Search, type Tone } from "../kit";
+import "./batches.css";
 
 type Batch = { id: string; name: string; center: string; createdAt: string };
 type Analytics = Batch & { totalStudents: number; avgAttendancePct: number; totalWorkingDays?: number };
 
 const CENTERS = ["College Road", "Nashik Road"];
 
-const PALETTE = ["#5B6FD6","#3BA7A4","#D9A030","#2E8FA5","#8C74D6","#B5527F","#2F9467","#D9719E"];
-function attColor(p: number) { return p >= 75 ? "#2F9467" : p >= 50 ? "#D9A030" : "#E07B5C"; }
-
-function SpotlightCard({ children, accent }: { children: React.ReactNode; accent: string }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const glow = useRef<HTMLDivElement>(null);
-  return (
-    <div
-      ref={ref}
-      onMouseMove={e => {
-        if (!ref.current || !glow.current) return;
-        const r = ref.current.getBoundingClientRect();
-        glow.current.style.opacity = "1";
-        glow.current.style.background = `radial-gradient(260px circle at ${e.clientX - r.left}px ${e.clientY - r.top}px, ${accent}18, transparent 60%)`;
-      }}
-      onMouseLeave={() => { if (glow.current) glow.current.style.opacity = "0"; }}
-      style={{ position: "relative", overflow: "hidden", background: "var(--admin-card-bg)", borderRadius: 20, border: "1px solid var(--admin-card-border)" }}
-    >
-      <div ref={glow} style={{ position: "absolute", inset: 0, borderRadius: "inherit", pointerEvents: "none", opacity: 0, transition: "opacity 0.3s", zIndex: 0 }} />
-      <div style={{ position: "relative", zIndex: 1 }}>{children}</div>
-    </div>
-  );
-}
-
-const sp = { type: "spring" as const, stiffness: 110, damping: 22 };
+const TONES: Tone[] = ["sage", "blue", "lilac", "butter", "teal", "coral"];
+function attTone(p: number) { return p >= 75 ? { tag: "kap-tag-ok", word: "On track", color: "var(--kap-ok)" } : p >= 60 ? { tag: "kap-tag-warn", word: "Watch", color: "#D9A030" } : { tag: "kap-tag-late", word: "Low", color: "var(--kap-late)" }; }
+function initials(name: string) { return name.split(/\s+/).filter(w => /[A-Za-z]/.test(w[0] ?? "")).slice(0, 2).map(w => w[0]).join("").toUpperCase(); }
 
 export default function BatchesPage() {
   const router = useRouter();
@@ -47,6 +27,9 @@ export default function BatchesPage() {
   const [creating, setCreating] = useState(false);
   const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Analytics | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [q, setQ] = useState("");
 
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -83,200 +66,126 @@ export default function BatchesPage() {
       });
       const d = await res.json();
       if (res.ok) { showToast(`"${newName.trim()}" created`, true); setNewName(""); setShowCreateModal(false); load(); }
-      else showToast(d.message ?? "Failed", false);
-    } catch { showToast("Network error", false); }
+      else showToast(d.message ?? "Could not create", false);
+    } catch { showToast("No internet connection", false); }
     setCreating(false);
   }
 
-  async function handleDelete(e: React.MouseEvent, batch: Analytics) {
-    e.stopPropagation();
-    if (!confirm(`Delete batch "${batch.name}"? This cannot be undone.`)) return;
-    const res = await fetch(`/api/admin/batches/${batch.id}`, { method: "DELETE" });
-    const d = await res.json();
-    if (res.ok) { showToast("Batch deleted", true); load(); }
-    else showToast(d.message ?? "Failed", false);
+  async function handleDelete() {
+    const batch = deleteTarget;
+    if (!batch) return;
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/admin/batches/${batch.id}`, { method: "DELETE" });
+      const d = await res.json();
+      if (res.ok) { showToast("Batch deleted", true); setDeleteTarget(null); load(); }
+      else showToast(d.message ?? "Could not delete", false);
+    } catch { showToast("No internet connection", false); }
+    setDeleting(false);
   }
+
+  const closeCreate = useCallback(() => setShowCreateModal(false), []);
+  const closeDelete = useCallback(() => setDeleteTarget(null), []);
+  const needle = q.trim().toLowerCase();
+  const shown = needle ? batches.filter(b => b.name.toLowerCase().includes(needle)) : batches;
+  const totalStudents = batches.reduce((a, b) => a + b.totalStudents, 0);
+  const avgAtt = totalStudents ? Math.round(batches.reduce((a, b) => a + b.avgAttendancePct * b.totalStudents, 0) / totalStudents) : 0;
+  const low = batches.filter(b => b.avgAttendancePct < 75);
 
   return (
     <div className="admin-page">
+      <Toast toast={toast} />
 
-      {/* Toast */}
-      <AnimatePresence>
-        {toast && (
-          <motion.div
-            initial={{ opacity: 0, y: -16, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -12, scale: 0.96 }}
-            transition={sp}
-            style={{
-              position: "fixed", top: 22, right: 22, zIndex: 200,
-              background: "var(--admin-card-bg)",
-              border: `1px solid ${toast.ok ? "rgba(47,148,103,0.3)" : "rgba(251,146,60,0.3)"}`,
-              color: toast.ok ? "#2F9467" : "#E07B5C",
-              padding: "11px 18px", borderRadius: 14, fontWeight: 600, fontSize: 13,
-              boxShadow: "0 8px 28px rgba(0,0,0,0.15)",
-              display: "flex", alignItems: "center", gap: 8,
-            }}
-          >
-            {toast.ok ? "✓" : "✕"} {toast.msg}
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Create modal */}
       {showCreateModal && (
-        <div
-          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 60, backdropFilter: "blur(4px)", padding: 16 }}
-          onClick={e => { if (e.target === e.currentTarget) setShowCreateModal(false); }}
-        >
-          <div style={{ background: "var(--admin-card-bg)", borderRadius: 20, padding: 28, width: "100%", maxWidth: 480, boxShadow: "0 24px 64px rgba(0,0,0,0.4)" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 22 }}>
-              <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: "var(--admin-text)" }}>Create New Batch</h2>
-              <button onClick={() => setShowCreateModal(false)} style={{ border: "none", background: "var(--admin-input-bg)", borderRadius: 8, width: 32, height: 32, cursor: "pointer", color: "var(--admin-text-muted)", fontSize: 16, lineHeight: "32px" }}>✕</button>
+        <Sheet title="New batch" sub="Students are added to it from the ERP or the student page." onClose={closeCreate} width={480}>
+          <form onSubmit={handleCreate} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <label className="kit-field"><span>Batch name</span>
+              <input className="kit-input" autoFocus placeholder="e.g. JEE 2Y Growth A" value={newName} onChange={e => setNewName(e.target.value)} />
+            </label>
+            <div className="kit-field"><span>Centre</span>
+              <SegPill label="Centre" value={newCenter} onChange={setNewCenter} options={CENTERS.map(c => ({ value: c, label: c }))} />
             </div>
-            <form onSubmit={handleCreate} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-              <div>
-                <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "var(--admin-text-faint)", textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 6 }}>Batch Name</label>
-                <input
-                  autoFocus
-                  placeholder="e.g. JEE 2026, NEET Morning, CONQUER+"
-                  value={newName} onChange={e => setNewName(e.target.value)}
-                  style={{ width: "100%", padding: "10px 14px", border: "1px solid var(--admin-card-border)", borderRadius: 10, fontSize: 14, outline: "none", background: "var(--admin-input-bg)", color: "var(--admin-text)", boxSizing: "border-box" as const }}
-                />
-              </div>
-              <div>
-                <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "var(--admin-text-faint)", textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 6 }}>Center</label>
-                <select
-                  value={newCenter} onChange={e => setNewCenter(e.target.value)}
-                  style={{ width: "100%", padding: "10px 14px", border: "1px solid var(--admin-card-border)", borderRadius: 10, fontSize: 14, background: "var(--admin-input-bg)", color: "var(--admin-text)", outline: "none", cursor: "pointer" }}
-                >
-                  {CENTERS.map(c => <option key={c} value={c}>{c}</option>)}
-                </select>
-              </div>
-              <div style={{ display: "flex", gap: 10, marginTop: 4 }}>
-                <button type="button" onClick={() => setShowCreateModal(false)} style={{ flex: 1, padding: "11px", border: "1.5px solid var(--admin-card-border)", borderRadius: 10, background: "transparent", color: "var(--admin-text)", fontSize: 14, fontWeight: 600, cursor: "pointer" }}>
-                  Cancel
-                </button>
-                <button type="submit" disabled={creating || !newName.trim()} style={{ flex: 1, padding: "11px", background: "#2F9467", color: "#fff", border: "none", borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: creating || !newName.trim() ? "not-allowed" : "pointer", opacity: creating || !newName.trim() ? 0.6 : 1 }}>
-                  {creating ? "Creating…" : "+ Create Batch"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 6 }}>
+              <button type="button" className="kap-btn kap-btn-line" onClick={closeCreate}>Cancel</button>
+              <button type="submit" className="kap-btn kap-btn-ink" disabled={creating || !newName.trim()} style={{ opacity: creating || !newName.trim() ? 0.55 : 1 }}>
+                {creating ? "Creating…" : "Create batch"}
+              </button>
+            </div>
+          </form>
+        </Sheet>
       )}
 
-      {/* Header */}
-      <div style={{ marginBottom: 24, display: "flex", alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
-        <div>
-          <h1 style={{ fontSize: 26, fontWeight: 700, color: "var(--admin-text)", margin: 0, letterSpacing: "-0.5px" }}>Batches</h1>
-          <p style={{ color: "var(--admin-text-muted)", fontSize: 13, margin: "4px 0 0" }}>
-            {batches.length} batch{batches.length !== 1 ? "es" : ""} · Click any card to view students
+      {deleteTarget && (
+        <Sheet title="Delete this batch?" onClose={closeDelete} width={440}
+          footer={<>
+            <button type="button" className="kap-btn kap-btn-line" onClick={closeDelete}>Keep it</button>
+            <button type="button" className="kap-btn" style={{ background: "var(--kap-late)", color: "#fff" }} onClick={handleDelete} disabled={deleting}>
+              <Icon name="trash" size={14} /> {deleting ? "Deleting…" : "Delete batch"}
+            </button>
+          </>}>
+          <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6, color: "var(--admin-text-muted)" }}>
+            <b style={{ color: "var(--admin-text)" }}>{deleteTarget.name}</b> ({deleteTarget.center}) has {deleteTarget.totalStudents} student{deleteTarget.totalStudents !== 1 ? "s" : ""}. This cannot be undone.
           </p>
-        </div>
-        <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-          <select
-            value={filterCenter}
-            onChange={e => setFilterCenter(e.target.value)}
-            style={{ padding: "8px 14px", border: "1px solid var(--admin-card-border)", borderRadius: 10, fontSize: 13, background: "var(--admin-input-bg)", color: "var(--admin-text)", outline: "none", cursor: "pointer" }}
-          >
-            <option value="">All Centers</option>
-            {CENTERS.map(c => <option key={c} value={c}>{c}</option>)}
-          </select>
-          <button
-            onClick={() => setShowCreateModal(true)}
-            style={{ padding: "9px 20px", background: "#2F9467", border: "none", borderRadius: 10, color: "#fff", fontSize: 13, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}
-          >
-            + Create Batch
-          </button>
-        </div>
+        </Sheet>
+      )}
+
+      <PageHead crumb="Batches" title="Batches" sub="Every batch with its attendance over the last 30 days"
+        actions={<button type="button" className="kap-btn kap-btn-ink" onClick={() => setShowCreateModal(true)}><Icon name="folder" size={14} /> New batch</button>} />
+
+      <div className="kit-grid4">
+        <Tile tone="butter" icon="folder" label="Batches" value={loading ? "—" : <CountUp value={batches.length} />} sub={filterCenter || "Both centres"} />
+        <Tile tone="blue" icon="users" label="Students" value={loading ? "—" : <CountUp value={totalStudents} />} sub="In these batches" delay={0.05} />
+        <Tile tone="sage" icon="calendar" label="Attendance" value={loading ? "—" : <CountUp value={avgAtt} suffix="%" />} sub="Average over 30 days" delay={0.1} />
+        <Tile tone={low.length ? "coral" : "teal"} icon="alert" label="Below 75%" value={loading ? "—" : <CountUp value={low.length} />} sub={low.length ? low.map(b => b.name).slice(0, 2).join(", ") : "Every batch on track"} delay={0.15} />
       </div>
 
-      {/* Batch cards */}
+      <div className="kit-bar">
+        <SegPill label="Centre" value={filterCenter} onChange={setFilterCenter} options={[{ value: "", label: "All centres" }, ...CENTERS.map(c => ({ value: c, label: c }))]} />
+        <span className="grow" />
+        <Search value={q} onChange={setQ} placeholder="Find a batch" />
+      </div>
+
       {loading ? (
-        <div className="card-grid">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} style={{ background: "var(--admin-card-bg)", borderRadius: 20, border: "1px solid var(--admin-card-border)", padding: 24, height: 160 }}>
-              <div className="admin-skeleton" style={{ height: 18, width: 100, borderRadius: 100, marginBottom: 12 }} />
-              <div className="admin-skeleton" style={{ height: 12, width: 70, marginBottom: 16 }} />
-              <div className="admin-skeleton" style={{ height: 6, borderRadius: 100, marginBottom: 8 }} />
-              <div className="admin-skeleton" style={{ height: 10, width: "50%" }} />
-            </div>
-          ))}
-        </div>
+        <div className="bt-grid">{[0, 1, 2, 3, 4, 5].map(i => <div key={i} className="rs-skel bt-skel" />)}</div>
       ) : batches.length === 0 ? (
-        <div style={{ background: "var(--admin-card-bg)", borderRadius: 20, border: "1px dashed var(--admin-card-border)", padding: 56, textAlign: "center" }}>
-          <p style={{ color: "var(--admin-text-faint)", margin: 0, fontSize: 14 }}>No batches yet. Create your first batch above.</p>
-        </div>
+        <Empty icon="folder" title="No batches yet" sub="Create the first batch to start grouping students."
+          action={<button type="button" className="kap-btn kap-btn-ink" onClick={() => setShowCreateModal(true)}>New batch</button>} />
+      ) : shown.length === 0 ? (
+        <Empty icon="folder" title={`No batch matches “${q}”`} />
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-          {batches.map((batch, i) => {
-            const color = PALETTE[i % PALETTE.length];
+        <div className="bt-grid">
+          {shown.map((batch, i) => {
             const pct = batch.avgAttendancePct;
-
+            const t = attTone(pct);
+            const tone = TONES[i % TONES.length];
+            const open = () => router.push(`/admin/batches/${encodeURIComponent(batch.name)}`);
             return (
-              <motion.div key={batch.id} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ ...sp, delay: i * 0.05 }}>
-                <SpotlightCard accent={color}>
-                  {/* Top accent strip */}
-                  <div style={{ height: 3, background: `linear-gradient(90deg,${color},${color}55,transparent)` }} />
-
-                  {/* Batch header — clickable to open detail page */}
-                  <div
-                    onClick={() => router.push(`/admin/batches/${encodeURIComponent(batch.name)}`)}
-                    style={{ padding: "18px 22px", cursor: "pointer", userSelect: "none" }}
-                  >
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-                      <div style={{ flex: 1 }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-                          <span style={{ background: `${color}18`, color, borderRadius: 100, padding: "4px 14px", fontSize: 13, fontWeight: 700 }}>
-                            {batch.name}
-                          </span>
-                          <span style={{ background: "var(--admin-card-border)", color: "var(--admin-text-muted)", borderRadius: 100, padding: "3px 10px", fontSize: 11, fontWeight: 600 }}>
-                            {batch.center}
-                          </span>
-                          <span style={{ fontSize: 13, color: "var(--admin-text-muted)" }}>
-                            {batch.totalStudents} student{batch.totalStudents !== 1 ? "s" : ""}
-                          </span>
-                        </div>
-
-                        {/* Attendance bar */}
-                        <div style={{ marginTop: 14, maxWidth: 360 }}>
-                          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 5 }}>
-                            <span style={{ fontSize: 11, color: "var(--admin-text-faint)", fontWeight: 500 }}>Avg attendance · 30 days</span>
-                            <span style={{ fontSize: 12, fontWeight: 700, color: attColor(pct) }}>{pct}%</span>
-                          </div>
-                          <div style={{ height: 5, background: "var(--admin-card-border)", borderRadius: 100, overflow: "hidden" }}>
-                            <div style={{ height: "100%", width: `${pct}%`, background: attColor(pct), borderRadius: 100, transition: "width 0.8s ease" }} />
-                          </div>
-                          {batch.totalWorkingDays !== undefined && (
-                            <p style={{ fontSize: 10, color: "var(--admin-text-faint)", margin: "4px 0 0" }}>{batch.totalWorkingDays} working days</p>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Action buttons */}
-                      <div style={{ display: "flex", alignItems: "center", gap: 6, marginLeft: 12, flexShrink: 0 }}>
-                        {/* Delete */}
-                        <button
-                          onClick={e => handleDelete(e, batch)}
-                          title="Delete batch"
-                          style={{
-                            width: 30, height: 30, border: "1px solid var(--admin-card-border)", borderRadius: 8,
-                            background: "transparent", color: "var(--admin-text-faint)",
-                            cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center",
-                          }}
-                        >
-                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
-                          </svg>
-                        </button>
-                        {/* Arrow indicator */}
-                        <div style={{ width: 28, height: 28, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--admin-text-faint)" }}>
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-                        </div>
-                      </div>
-                    </div>
+              <article key={batch.id} className="kap-card bt-card kap-rise" style={{ animationDelay: `${Math.min(i, 8) * 0.04}s` }}>
+                <div className="bt-top">
+                  <span className={`bt-mono tone-${tone}`}>{initials(batch.name) || "B"}</span>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <h2 className="bt-name" title={batch.name}>{batch.name}</h2>
+                    <span className="bt-centre"><Icon name="pin" size={12} /> {batch.center}</span>
                   </div>
-                </SpotlightCard>
-              </motion.div>
+                  <button type="button" className="kit-iconbtn" onClick={() => setDeleteTarget(batch)} aria-label={`Delete ${batch.name}`} title="Delete batch"><Icon name="trash" size={15} /></button>
+                </div>
+                <button type="button" className="bt-body" onClick={open} aria-label={`Open ${batch.name}`}>
+                  <TickDial pct={pct} size={92} color={t.color}>
+                    <div style={{ textAlign: "center" }}>
+                      <div className="bt-pct">{pct}%</div>
+                      <div className="bt-pct-l">present</div>
+                    </div>
+                  </TickDial>
+                  <div className="bt-facts">
+                    <div><b>{batch.totalStudents}</b><span>students</span></div>
+                    {batch.totalWorkingDays !== undefined && <div><b>{batch.totalWorkingDays}</b><span>working days</span></div>}
+                  </div>
+                </button>
+                <div className="bt-foot">
+                  <span className={`kap-tag ${t.tag}`}>{t.word}</span>
+                  <button type="button" className="rs-row-go bt-open" onClick={open}>Open <Icon name="chevron" size={14} /></button>
+                </div>
+              </article>
             );
           })}
         </div>

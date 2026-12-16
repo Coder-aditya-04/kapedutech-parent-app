@@ -33,6 +33,13 @@ const PATHS = {
   book: <><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z" /><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5" /></>,
   pin: <><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0z" /><circle cx="12" cy="10" r="3" /></>,
   spark: <path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8" />,
+  upload: <><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m17 8-5-5-5 5M12 3v12" /></>,
+  trash: <><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /></>,
+  edit: <><path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z" /></>,
+  file: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M8 13h8M8 17h5" /></>,
+  clipboard: <><rect x="8" y="2" width="8" height="4" rx="1" /><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /></>,
+  alert: <><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" /><path d="M12 9v4M12 17h.01" /></>,
+  arrow: <path d="M5 12h14M13 6l6 6-6 6" />,
 } as const;
 
 export type IconName = keyof typeof PATHS;
@@ -114,6 +121,9 @@ export function SegPill<T extends string>({ options, value, onChange, label }: {
   );
 }
 
+/** Rounded so the server and the browser print the same number (no hydration mismatch). */
+const rd = (n: number) => Math.round(n * 100) / 100;
+
 /** 40 ticks over a 270 degree sweep that light up one by one; the label is HTML. */
 export function TickDial({ pct, size = 112, color = "var(--kap-ok)", children }: { pct: number; size?: number; color?: string; children?: React.ReactNode }) {
   const N = 40;
@@ -133,7 +143,7 @@ export function TickDial({ pct, size = 112, color = "var(--kap-ok)", children }:
         {Array.from({ length: N }, (_, i) => {
           const a = ((-225 + (270 * i) / (N - 1)) * Math.PI) / 180;
           return (
-            <line key={i} x1={r + r1 * Math.cos(a)} y1={r + r1 * Math.sin(a)} x2={r + r2 * Math.cos(a)} y2={r + r2 * Math.sin(a)}
+            <line key={i} x1={rd(r + r1 * Math.cos(a))} y1={rd(r + r1 * Math.sin(a))} x2={rd(r + r2 * Math.cos(a))} y2={rd(r + r2 * Math.sin(a))}
               stroke={i < on ? color : "var(--kap-track)"} strokeWidth={3} strokeLinecap="round"
               style={{ transition: "stroke .25s ease" }} />
           );

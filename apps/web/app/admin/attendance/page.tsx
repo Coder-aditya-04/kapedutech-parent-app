@@ -1,5 +1,8 @@
 "use client";
 import { useEffect, useState, useCallback, useRef } from "react";
+import { CountUp, SegPill } from "../ui";
+import { PageHead, Tile, Search } from "../kit";
+import "../results/results.css";
 
 type Student = { id: string; name: string; enrollmentNo: string; batch: string };
 type AttendanceRecord = { id: string; studentId: string; date: string; type: "PUNCH_IN" | "PUNCH_OUT"; markedAt: string; student: Student };
@@ -13,20 +16,6 @@ function duration(inMs: number, outMs: number) {
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 
-const chip = (active: boolean): React.CSSProperties => ({
-  padding: "6px 14px", borderRadius: 100, border: "1px solid",
-  borderColor: active ? "var(--admin-accent)" : "var(--admin-card-border)",
-  background: active ? "var(--admin-accent)" : "var(--admin-input-bg)",
-  color: active ? "#fff" : "var(--admin-text-muted)",
-  fontSize: 12, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap",
-});
-
-const BATCH_COLORS_MAP = ["#4A73C9", "#7A62C9", "#2F8A57", "#B07A10", "#2E8FA5", "#C0492C"];
-function batchColorByIndex(name: string, list: string[]) {
-  const i = list.indexOf(name);
-  return BATCH_COLORS_MAP[i % BATCH_COLORS_MAP.length] ?? "#4A73C9";
-}
-
 export default function AttendancePage() {
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
   const [allStudents, setAllStudents] = useState<Student[]>([]);
@@ -35,7 +24,6 @@ export default function AttendancePage() {
   const [batches, setBatches] = useState<string[]>([]);
   const [center, setCenter] = useState("All");
   const [search, setSearch] = useState("");
-  const [showBatchFilter, setShowBatchFilter] = useState(false);
   const [alertState, setAlertState] = useState<"idle" | "sending" | "done" | "error">("idle");
   const [alertMsg, setAlertMsg] = useState("");
   const alertTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -52,13 +40,6 @@ export default function AttendancePage() {
     setBatch("All");
   }, [center]);
 
-  // Close dropdown on outside click
-  useEffect(() => {
-    if (!showBatchFilter) return;
-    const close = () => setShowBatchFilter(false);
-    document.addEventListener("click", close);
-    return () => document.removeEventListener("click", close);
-  }, [showBatchFilter]);
 
   // The student roster rarely changes — refetch it only when the center filter
   // changes, not on every 30s poll. Polling only needs fresh attendance records.
@@ -185,144 +166,76 @@ export default function AttendancePage() {
   const totalCount    = batchFiltered.length;
   const absentCount   = Math.max(0, totalCount - presentCount);
 
-  const statCards = [
-    { label: "Present",  value: presentCount,  color: "#2F8A57", bg: "rgba(5,150,105,0.1)",   border: "rgba(5,150,105,0.2)" },
-    { label: "Partial",  value: partialCount,  color: "#B07A10", bg: "rgba(217,119,6,0.1)",    border: "rgba(217,119,6,0.2)" },
-    { label: "Absent",   value: absentCount,   color: "#C0492C", bg: "rgba(220,38,38,0.1)",    border: "rgba(220,38,38,0.2)" },
-    { label: "Total",    value: totalCount,    color: "#5B6FD6", bg: "rgba(79,70,229,0.1)",    border: "rgba(79,70,229,0.2)" },
-  ];
-
   const displayDate = new Date(date + "T00:00:00").toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+
+  const isToday = date === today;
+  const presentPct = totalCount ? Math.round(presentCount / totalCount * 100) : 0;
 
   return (
     <div className="admin-page">
-      {/* Header */}
-      <div className="page-header" style={{ marginBottom: 20 }}>
-        <div>
-          <h1 style={{ fontSize: 26, fontWeight: 700, color: "var(--admin-text)", margin: 0, letterSpacing: -0.3 }}>Attendance</h1>
-          <p style={{ color: "var(--admin-text-muted)", marginTop: 4, fontSize: 13, margin: "4px 0 0" }}>{displayDate}</p>
-        </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-          <input
-            type="date" value={date} max={today}
-            onChange={e => setDate(e.target.value)}
-            style={{ padding: "8px 12px", border: "1px solid var(--admin-input-border)", borderRadius: 8, fontSize: 13, outline: "none", color: "var(--admin-text)", background: "var(--admin-input-bg)", cursor: "pointer" }}
-          />
-          {/* Only show alert button for today — no point notifying for past dates */}
-          {date === today && (
-            <button
-              onClick={sendAbsentAlert}
-              disabled={alertState === "sending"}
-              title="Send push notification to parents of all absent students"
-              style={{ display: "flex", alignItems: "center", gap: 6, padding: "9px 18px", border: "none", borderRadius: 100, background: alertState === "done" ? "#2F8A57" : alertState === "error" ? "#C0492C" : "#B07A10", color: "#fff", fontSize: 13, fontWeight: 600, cursor: alertState === "sending" ? "wait" : "pointer", opacity: alertState === "sending" ? 0.7 : 1, transition: "background 0.2s" }}
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-              {alertState === "sending" ? "Sending…" : alertState === "done" ? "Sent!" : alertState === "error" ? "Failed" : `Notify Absent (${absentCount})`}
+      <PageHead crumb="Attendance" title="Attendance" sub={displayDate}
+        actions={<>
+          <input type="date" className="kit-input" value={date} max={today} onChange={e => setDate(e.target.value)} aria-label="Date" style={{ width: "auto", padding: "8px 12px", borderRadius: 999 }} />
+          {isToday && (
+            <button type="button" className="kap-btn kap-btn-ink" onClick={sendAbsentAlert} disabled={alertState === "sending" || absentCount === 0}
+              title="Send a notification to parents of every absent student"
+              style={alertState === "done" ? { background: "var(--kap-ok)", color: "#fff" } : alertState === "error" ? { background: "var(--kap-late)", color: "#fff" } : absentCount === 0 ? { opacity: .5 } : undefined}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+              {alertState === "sending" ? "Sending…" : alertState === "done" ? "Sent" : alertState === "error" ? "Could not send" : `Tell parents of ${absentCount} absent`}
             </button>
           )}
-          {(alertState === "done" || alertState === "error") && alertMsg && (
-            <span style={{ fontSize: 12, color: alertState === "done" ? "#2F8A57" : "#C0492C", fontWeight: 500 }}>{alertMsg}</span>
-          )}
-        </div>
+        </>} />
+      {(alertState === "done" || alertState === "error") && alertMsg && (
+        <p className="kap-sub" style={{ margin: "-12px 0 14px", color: alertState === "done" ? "var(--kap-ok)" : "var(--kap-late)", fontWeight: 600 }}>{alertMsg}</p>
+      )}
+
+      <div className="kit-grid4">
+        <Tile tone="sage" icon="check" label="Present" value={loading ? "—" : <CountUp value={presentCount} />} sub={`${presentPct}% of ${totalCount}`} />
+        <Tile tone="butter" icon="clock" label={isToday ? "Still in class" : "No punch-out"} value={loading ? "—" : <CountUp value={partialCount} />} sub={isToday ? "Punched in, not out yet" : "Forgot to punch out"} delay={0.05} />
+        <Tile tone="teal" icon="calendar" label="Full day" value={loading ? "—" : <CountUp value={completeCount} />} sub="Punched in and out" delay={0.1} />
+        <Tile tone={absentCount ? "coral" : "blue"} icon="alert" label="Absent" value={loading ? "—" : <CountUp value={absentCount} />} sub={absentCount ? "No punch-in" : "Everyone came 🎉"} delay={0.15} />
       </div>
 
-      {/* Stat cards */}
-      <div style={{ display: "flex", gap: 10, marginBottom: 16, flexWrap: "wrap" }}>
-        {statCards.map(s => (
-          <div key={s.label} style={{ background: s.bg, borderRadius: 14, padding: "14px 22px", display: "flex", alignItems: "center", gap: 12, border: `1px solid ${s.border}` }}>
-            <span style={{ fontSize: 26, fontWeight: 800, color: s.color }}>{loading ? "—" : s.value}</span>
-            <span style={{ fontSize: 13, color: s.color, fontWeight: 600 }}>{s.label}</span>
-          </div>
-        ))}
+      <div className="kit-bar">
+        <SegPill label="Centre" value={center} onChange={setCenter} options={CENTERS.map(c => ({ value: c, label: c === "All" ? "All centres" : c }))} />
+        <select className="kit-input" value={batch} onChange={e => setBatch(e.target.value)} aria-label="Batch" style={{ width: "auto", maxWidth: 220, padding: "9px 14px", borderRadius: 999, fontWeight: 600, fontSize: 13 }}>
+          <option value="All">All batches</option>
+          {batches.map(b => <option key={b} value={b}>{b}</option>)}
+        </select>
+        <span className="grow" />
+        <Search value={search} onChange={setSearch} placeholder="Find a student" />
       </div>
 
-      {/* Center chips + Search */}
-      <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 16, flexWrap: "wrap" }}>
-        <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
-          {CENTERS.map(c => (
-            <button key={c} onClick={() => setCenter(c)} style={chip(center === c)}>{c}</button>
-          ))}
-        </div>
-        <div style={{ flex: 1 }} />
-        <div style={{ position: "relative", flexShrink: 0 }}>
-          <svg style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)" }} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--admin-text-faint)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <input placeholder="Search student..." value={search} onChange={e => setSearch(e.target.value)}
-            style={{ padding: "7px 12px 7px 32px", border: "1px solid var(--admin-input-border)", borderRadius: 100, fontSize: 13, outline: "none", color: "var(--admin-text)", background: "var(--admin-input-bg)", width: 180 }} />
-        </div>
-      </div>
-
-      {/* Table */}
-      <div style={{ background: "var(--admin-card-bg)", borderRadius: 16, border: "1px solid var(--admin-card-border)", overflow: "hidden" }}>
-        <div className="table-wrap">
-          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
+      <section className="kap-card kap-rise" style={{ padding: "10px 12px" }}>
+        <div style={{ overflowX: "auto" }}>
+          <table className="kit-table">
             <thead>
-              <tr>
-                {(["Name", "Enrollment"] as const).map(h => (
-                  <th key={h} style={{ padding: "10px 12px", textAlign: "left", color: "var(--admin-text-faint)", fontWeight: 600, fontSize: 10, textTransform: "uppercase", letterSpacing: 0.7, background: "var(--admin-input-bg)", whiteSpace: "nowrap" }}>{h}</th>
-                ))}
-                {/* Batch header with column-filter dropdown */}
-                <th style={{ padding: "10px 12px", textAlign: "left", color: "var(--admin-text-faint)", fontWeight: 600, fontSize: 10, textTransform: "uppercase", letterSpacing: 0.7, background: "var(--admin-input-bg)", whiteSpace: "nowrap", position: "relative" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
-                    <span>Batch</span>
-                    <button
-                      onClick={e => { e.stopPropagation(); setShowBatchFilter(p => !p); }}
-                      title={batch !== "All" ? `Filtered: ${batch}` : "Filter by batch"}
-                      style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 18, height: 18, borderRadius: 4, border: "none", cursor: "pointer", background: batch !== "All" ? "var(--admin-accent)" : "rgba(128,128,128,0.12)", color: batch !== "All" ? "#fff" : "var(--admin-text-faint)", flexShrink: 0 }}
-                    >
-                      <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
-                    </button>
-                  </div>
-                  {showBatchFilter && (
-                    <div style={{ position: "absolute", top: "calc(100% + 4px)", left: 0, zIndex: 30, background: "var(--admin-card-bg)", border: "1px solid var(--admin-card-border)", borderRadius: 10, boxShadow: "0 6px 24px rgba(0,0,0,0.15)", padding: 6, minWidth: 170, maxHeight: 280, overflowY: "auto" }}>
-                      <button onClick={() => { setBatch("All"); setShowBatchFilter(false); }}
-                        style={{ display: "flex", alignItems: "center", width: "100%", textAlign: "left", padding: "6px 10px", borderRadius: 7, border: "none", background: batch === "All" ? "var(--admin-accent)" : "transparent", color: batch === "All" ? "#fff" : "var(--admin-text)", fontSize: 12, fontWeight: batch === "All" ? 700 : 400, cursor: "pointer" }}>
-                        All Batches
-                      </button>
-                      {batches.map(b => (
-                        <button key={b} onClick={() => { setBatch(b); setShowBatchFilter(false); }}
-                          style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", textAlign: "left", padding: "6px 10px", borderRadius: 7, border: "none", background: batch === b ? "var(--admin-accent)" : "transparent", color: batch === b ? "#fff" : "var(--admin-text)", fontSize: 12, fontWeight: batch === b ? 700 : 400, cursor: "pointer" }}>
-                          <span style={{ width: 8, height: 8, borderRadius: 2, background: batch === b ? "#fff" : batchColorByIndex(b, batches), display: "inline-block", flexShrink: 0 }} />
-                          {b}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </th>
-                {(["Punch In", "Punch Out", "Duration", "Status"] as const).map(h => (
-                  <th key={h} style={{ padding: "10px 12px", textAlign: "left", color: "var(--admin-text-faint)", fontWeight: 600, fontSize: 10, textTransform: "uppercase", letterSpacing: 0.7, background: "var(--admin-input-bg)", whiteSpace: "nowrap" }}>{h}</th>
-                ))}
-              </tr>
+              <tr><th>Student</th><th className="rs-hide-sm">Batch</th><th>In</th><th>Out</th><th className="rs-hide-sm">Time in class</th><th>Status</th></tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={7} style={{ padding: 40, textAlign: "center", color: "var(--admin-text-faint)" }}>Loading...</td></tr>
+                <tr><td colSpan={6}><div className="rs-skel" style={{ height: 160 }} /></td></tr>
               ) : summaries.length === 0 ? (
-                <tr><td colSpan={7} style={{ padding: 40, textAlign: "center", color: "var(--admin-text-faint)" }}>No records found</td></tr>
+                <tr><td colSpan={6} style={{ padding: 36, textAlign: "center", color: "var(--admin-text-faint)" }}>{search ? `No student matches “${search}”` : "Nobody to show for this day"}</td></tr>
               ) : summaries.map(s => {
-                const status = s.punchIn && s.punchOut ? "Complete" : s.punchIn ? "Partial" : "Absent";
+                const status = s.punchIn && s.punchOut ? "Full day" : s.punchIn ? (isToday ? "In class" : "No punch-out") : "Absent";
+                const tag = s.punchIn && s.punchOut ? "kap-tag-ok" : s.punchIn ? "kap-tag-warn" : "kap-tag-late";
                 const dur = s.punchInMs && s.punchOutMs ? duration(s.punchInMs, s.punchOutMs) : "—";
-                const statusColor = status === "Complete" ? "#2F8A57" : status === "Partial" ? "#B07A10" : "#C0492C";
-                const statusBg   = status === "Complete" ? "rgba(5,150,105,0.1)" : status === "Partial" ? "rgba(217,119,6,0.1)" : "rgba(220,38,38,0.1)";
                 return (
-                  <tr key={s.student.id} style={{ borderTop: "1px solid var(--admin-card-border)" }}>
-                    <td style={{ padding: "10px 12px", fontWeight: 600, color: "var(--admin-text)", whiteSpace: "nowrap" }}>{s.student.name}</td>
-                    <td style={{ padding: "10px 12px", color: "var(--admin-text-muted)", fontFamily: "monospace", fontSize: 12, whiteSpace: "nowrap" }}>{s.student.enrollmentNo}</td>
-                    <td style={{ padding: "10px 12px" }}>
-                      <span style={{ background: batchColorByIndex(s.student.batch, batches), color: "#fff", borderRadius: 7, padding: "3px 8px", fontSize: 10, fontWeight: 700, display: "inline-block", whiteSpace: "nowrap", maxWidth: 120, overflow: "hidden", textOverflow: "ellipsis" }}>{s.student.batch || "—"}</span>
-                    </td>
-                    <td style={{ padding: "10px 12px", color: s.punchIn ? "#2F8A57" : "var(--admin-text-faint)", fontWeight: s.punchIn ? 600 : 400, whiteSpace: "nowrap" }}>{s.punchIn ?? "—"}</td>
-                    <td style={{ padding: "10px 12px", color: s.punchOut ? "#4A73C9" : "var(--admin-text-faint)", fontWeight: s.punchOut ? 600 : 400, whiteSpace: "nowrap" }}>{s.punchOut ?? "—"}</td>
-                    <td style={{ padding: "10px 12px", color: "var(--admin-text-muted)", fontWeight: 500, whiteSpace: "nowrap" }}>{dur}</td>
-                    <td style={{ padding: "10px 12px" }}>
-                      <span style={{ background: statusBg, color: statusColor, borderRadius: 20, padding: "3px 10px", fontSize: 11, fontWeight: 700, whiteSpace: "nowrap" }}>{status}</span>
-                    </td>
+                  <tr key={s.student.id}>
+                    <td><div className="rs-name">{s.student.name}</div><div className="rs-roll">{s.student.enrollmentNo}</div></td>
+                    <td className="rs-hide-sm" style={{ color: "var(--admin-text-muted)" }}>{s.student.batch || "—"}</td>
+                    <td style={{ fontWeight: s.punchIn ? 700 : 400, color: s.punchIn ? "var(--admin-text)" : "var(--admin-text-faint)", fontVariantNumeric: "tabular-nums" }}>{s.punchIn ?? "—"}</td>
+                    <td style={{ fontWeight: s.punchOut ? 700 : 400, color: s.punchOut ? "var(--admin-text)" : "var(--admin-text-faint)", fontVariantNumeric: "tabular-nums" }}>{s.punchOut ?? "—"}</td>
+                    <td className="rs-hide-sm" style={{ color: "var(--admin-text-muted)" }}>{dur}</td>
+                    <td><span className={`kap-tag ${tag}`}>{status}</span></td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
         </div>
-      </div>
+      </section>
     </div>
   );
 }
