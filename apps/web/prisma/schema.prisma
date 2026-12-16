@@ -119,3 +119,21 @@ model FeeReminder {
 
   @@unique([rollNumber, dueDate, kind])
 }
+
+// Admin portal login and activity history (Settings > Login history, owner
+// only). One row per sign-in, failed sign-in, sign-out or important change.
+model AdminAuditLog {
+  id        String   @id @default(cuid())
+  at        DateTime @default(now())
+  action    String   // e.g. login, login_failed, logout, student.update
+  actorName String   @default("")
+  role      String   @default("") // owner | staff | "" when unknown
+  ip        String   @default("")
+  userAgent String   @default("")
+  target    String   @default("") // what was changed, e.g. a student id or batch name
+  detail    Json?
+
+  @@index([at])
+  @@index([action, at])
+  @@index([ip, at])
+}

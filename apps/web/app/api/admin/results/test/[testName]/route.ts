@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
+import { auditAdmin } from "@/lib/admin-audit";
 
 export async function GET(
   request: NextRequest,
@@ -47,6 +48,7 @@ export async function DELETE(
     if (!testDate) return Response.json({ message: "date is required" }, { status: 400 });
 
     const { count } = await prisma.testResult.deleteMany({ where: { testName, testDate } });
+    await auditAdmin(request, "results.delete_test", `${testName} (${testDate})`, { count });
     return Response.json({ message: `Deleted ${count} results for "${testName}"` });
   } catch (e) {
     console.error("[admin-results-test-delete]", e);

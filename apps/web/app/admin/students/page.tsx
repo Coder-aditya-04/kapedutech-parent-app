@@ -12,18 +12,6 @@ type ImportRow = { name: string; enrollmentNo: string; batch: string; parentName
 
 const CENTERS = ["All", "College Road", "Nashik Road"];
 
-function exportCSV(students: Student[]) {
-  const rows = [
-    ["Name", "Enrollment No", "Batch", "Center", "Parent Name", "Parent Phone", "Parent Email"],
-    ...students.map(s => [s.name, s.enrollmentNo, s.batch || "", s.center || "", s.parent?.name || "", s.parent?.phone || "", s.parent?.email || ""]),
-  ];
-  const csv = rows.map(r => r.map(v => `"${v}"`).join(",")).join("\n");
-  const blob = new Blob([csv], { type: "text/csv" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a"); a.href = url; a.download = "students.csv"; a.click();
-  URL.revokeObjectURL(url);
-}
-
 function parseCSVLine(line: string): string[] {
   const result: string[] = [];
   let current = "";
@@ -316,10 +304,6 @@ export default function StudentsPage() {
               Delete Selected ({selected.size})
             </button>
           )}
-          <button onClick={() => exportCSV(students)} style={{ display: "flex", alignItems: "center", gap: 6, padding: "9px 18px", border: "1px solid var(--admin-card-border)", borderRadius: 100, background: "var(--admin-card-bg)", color: "var(--admin-text)", fontSize: 13, fontWeight: 500, cursor: "pointer" }}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            Export CSV
-          </button>
           <button onClick={() => setShowImport(true)} style={{ display: "flex", alignItems: "center", gap: 6, padding: "9px 18px", border: "1px solid #059669", borderRadius: 100, background: "#ECFDF5", color: "#059669", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
             Import CSV

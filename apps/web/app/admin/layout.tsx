@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import YearPicker from "./YearPicker";
+import { useAdminMe, resetAdminMe } from "@/lib/useAdminMe";
 
 const NAV = [
   {
@@ -41,12 +42,22 @@ const NAV = [
   },
 ];
 
+// Owner login only: who signed in, from where, and what they changed.
+const OWNER_NAV = [
+  {
+    href: "/admin/activity", label: "Login history",
+    icon: <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>,
+  },
+];
+
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
   const [sideStats, setSideStats] = useState<{ present: number; total: number } | null>(null);
+  const me = useAdminMe();
+  const nav = me?.role === "owner" ? [...NAV, ...OWNER_NAV] : NAV;
 
   useEffect(() => {
     const saved = localStorage.getItem("admin_dark_mode") === "true";
@@ -93,12 +104,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   function handleLogout() {
     localStorage.removeItem("admin_auth");
+    resetAdminMe();
     void fetch("/api/auth/admin/logout", { method: "POST" }).finally(() => router.replace("/admin"));
   }
 
   if (pathname === "/admin") return <>{children}</>;
 
-  const activeLabel = NAV.find(n => pathname.startsWith(n.href))?.label ?? "Admin";
+  const activeLabel = nav.find(n => pathname.startsWith(n.href))?.label ?? "Admin";
 
   return (
     <div style={{ display: "flex", minHeight: "100vh", fontFamily: "var(--font-geist-sans,'Geist',system-ui,sans-serif)", background: "var(--admin-bg)" }}>
@@ -127,7 +139,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         {/* Nav */}
         <nav style={{ flex: 1, padding: "12px 10px 8px", display: "flex", flexDirection: "column", gap: 2 }}>
           <div style={{ fontSize: 9, fontWeight: 700, color: "rgba(255,255,255,0.28)", letterSpacing: 1.5, textTransform: "uppercase", padding: "4px 8px 8px" }}>Navigation</div>
-          {NAV.map(item => {
+          {nav.map(item => {
             const active = pathname.startsWith(item.href);
             return (
               <Link key={item.href} href={item.href} style={{ textDecoration: "none" }}>
@@ -165,6 +177,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <div style={{ padding: "0 12px 10px" }}>
           <YearPicker dark />
         </div>
+        {me && (
+          <div style={{ margin: "0 10px 8px", padding: "8px 12px", fontSize: 11, color: "rgba(255,255,255,0.45)" }}>
+            Signed in as <span style={{ color: "rgba(255,255,255,0.8)", fontWeight: 600 }}>{me.name}</span>
+            {me.role === "owner" ? " · Owner" : ""}
+          </div>
+        )}
 
         {/* Today's attendance mini card */}
         {sideStats && (

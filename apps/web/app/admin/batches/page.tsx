@@ -9,58 +9,9 @@ type Batch = { id: string; name: string; center: string; createdAt: string };
 type Analytics = Batch & { totalStudents: number; avgAttendancePct: number; totalWorkingDays?: number };
 
 const CENTERS = ["College Road", "Nashik Road"];
-type StudentDetail = {
-  id: string; name: string; enrollmentNo: string;
-  attendancePct: number; presentDays: number; totalWorkingDays: number;
-  lastSeen: string | null;
-  results: { testName: string; testDate: string; total: number; percentage: number; rank: number; totalInBatch: number }[];
-};
-type BatchDetail = { batchName: string; totalStudents: number; totalWorkingDays: number; students: StudentDetail[] };
 
 const PALETTE = ["#6366F1","#0D9488","#F59E0B","#0891B2","#8B5CF6","#BE185D","#08BD80","#EC4899"];
 function attColor(p: number) { return p >= 75 ? "#08BD80" : p >= 50 ? "#F59E0B" : "#FB923C"; }
-
-function downloadAllPTM(details: BatchDetail[]) {
-  const seen = new Set<string>();
-  const allTests: { key: string; label: string }[] = [];
-  for (const d of details) {
-    for (const s of d.students) {
-      for (const r of s.results) {
-        const key = `${r.testDate}||${r.testName}`;
-        if (!seen.has(key)) { seen.add(key); allTests.push({ key, label: `${r.testName} (${r.testDate})` }); }
-      }
-    }
-  }
-  allTests.sort((a, b) => a.key.localeCompare(b.key));
-
-  const headers = ["Batch", "Name", "Enrollment No", "Attendance %", ...allTests.map(t => t.label), "Avg Test %"];
-  const rows: (string | number)[][] = [];
-
-  for (const d of details) {
-    for (const s of d.students) {
-      const testMap: Record<string, number | string> = {};
-      for (const r of s.results) testMap[`${r.testDate}||${r.testName}`] = r.total;
-      const avgPct = s.results.length > 0
-        ? Math.round(s.results.reduce((a, r) => a + r.percentage, 0) / s.results.length)
-        : "";
-      rows.push([
-        d.batchName, s.name, s.enrollmentNo, `${s.attendancePct}%`,
-        ...allTests.map(t => testMap[t.key] ?? ""),
-        avgPct !== "" ? `${avgPct}%` : "—",
-      ]);
-    }
-    if (details.indexOf(d) < details.length - 1) rows.push([]);
-  }
-
-  const csv = [headers, ...rows].map(r => r.map(v => `"${v}"`).join(",")).join("\n");
-  const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `PTM-All-Batches-${new Date().toISOString().slice(0, 10)}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
-}
 
 function SpotlightCard({ children, accent }: { children: React.ReactNode; accent: string }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -95,8 +46,6 @@ export default function BatchesPage() {
   const [newCenter, setNewCenter] = useState(CENTERS[0]);
   const [creating, setCreating] = useState(false);
   const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null);
-  const [batchDetails, setBatchDetails] = useState<Record<string, BatchDetail>>({});
-  const [downloadingPTM, setDownloadingPTM] = useState<Record<string, boolean>>({});
   const [showCreateModal, setShowCreateModal] = useState(false);
 
   const load = useCallback(async (silent = false) => {
@@ -121,26 +70,6 @@ export default function BatchesPage() {
   function showToast(msg: string, ok: boolean) {
     setToast({ msg, ok });
     setTimeout(() => setToast(null), 3200);
-  }
-
-  async function fetchDetail(batchName: string): Promise<BatchDetail | null> {
-    if (batchDetails[batchName]) return batchDetails[batchName];
-    try {
-      const res = await fetch(`/api/admin/batches/detail/${encodeURIComponent(batchName)}`);
-      if (!res.ok) return null;
-      const data: BatchDetail = await res.json();
-      setBatchDetails(p => ({ ...p, [batchName]: data }));
-      return data;
-    } catch { return null; }
-  }
-
-  async function handleDownloadPTM(e: React.MouseEvent, batchName: string) {
-    e.stopPropagation();
-    setDownloadingPTM(p => ({ ...p, [batchName]: true }));
-    const detail = await fetchDetail(batchName);
-    if (detail) downloadAllPTM([detail]);
-    else showToast("Failed to load batch data", false);
-    setDownloadingPTM(p => ({ ...p, [batchName]: false }));
   }
 
   async function handleCreate(e: React.SyntheticEvent<HTMLFormElement>) {
@@ -325,24 +254,6 @@ export default function BatchesPage() {
 
                       {/* Action buttons */}
                       <div style={{ display: "flex", alignItems: "center", gap: 6, marginLeft: 12, flexShrink: 0 }}>
-                        {/* PTM Download */}
-                        <button
-                          onClick={e => handleDownloadPTM(e, batch.name)}
-                          disabled={!!downloadingPTM[batch.name]}
-                          title="Download PTM Report for this batch"
-                          style={{
-                            padding: "6px 12px", border: `1px solid ${color}40`, borderRadius: 8,
-                            background: `${color}12`, color, fontSize: 11, fontWeight: 700,
-                            cursor: downloadingPTM[batch.name] ? "not-allowed" : "pointer",
-                            opacity: downloadingPTM[batch.name] ? 0.6 : 1,
-                            display: "flex", alignItems: "center", gap: 4, whiteSpace: "nowrap",
-                          }}
-                        >
-                          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
-                          </svg>
-                          {downloadingPTM[batch.name] ? "…" : "PTM"}
-                        </button>
                         {/* Delete */}
                         <button
                           onClick={e => handleDelete(e, batch)}

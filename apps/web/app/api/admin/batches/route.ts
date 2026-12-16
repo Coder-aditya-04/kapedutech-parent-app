@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
+import { auditAdmin } from "@/lib/admin-audit";
 
 export async function GET(request: NextRequest) {
   const denied = requireAdmin(request);
@@ -33,6 +34,7 @@ export async function POST(request: NextRequest) {
     if (existing) return Response.json({ message: "Batch already exists for this center." }, { status: 409 });
 
     const batch = await prisma.batch.create({ data: { name: name.trim(), center: center.trim() } });
+    await auditAdmin(request, "batch.create", `${batch.name} (${batch.center})`);
     return Response.json(batch, { status: 201 });
   } catch (e) {
     console.error("[admin-batches-create]", e);

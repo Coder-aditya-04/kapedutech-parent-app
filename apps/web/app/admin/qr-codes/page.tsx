@@ -2,6 +2,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import QRCode from "qrcode";
 import ErpSyncBar from "../ErpSyncBar";
+import { useAdminMe } from "@/lib/useAdminMe";
 import { drawIdCard, idCardFileName, type IdCardStudent } from "@/lib/id-card";
 
 type Student = IdCardStudent;
@@ -135,6 +136,11 @@ export default function QRCodesPage() {
     .filter(s => batch === "All" || s.batch === batch)
     .filter(s => !search || s.name.toLowerCase().includes(search.toLowerCase()) || s.enrollmentNo.toLowerCase().includes(search.toLowerCase()));
 
+  // Bulk download / print of every student is for the owner login only, so a
+  // shared staff login cannot carry the whole student list away.
+  const me = useAdminMe();
+  const isOwner = me?.role === "owner";
+
   async function downloadAll() {
     for (const s of filtered) {
       const qrValue = s.qrCode || `${s.id}:${s.enrollmentNo}`;
@@ -167,9 +173,9 @@ export default function QRCodesPage() {
       <div className="no-print page-header" style={{ marginBottom: 24 }}>
         <div>
           <h1 style={{ fontSize: 26, fontWeight: 700, color: "var(--admin-text)", margin: 0, letterSpacing: -0.3 }}>QR Codes</h1>
-          <p style={{ color: "var(--admin-text-muted)", marginTop: 4, fontSize: 13 }}>Download student QR codes for ID cards &amp; attendance</p>
+          <p style={{ color: "var(--admin-text-muted)", marginTop: 4, fontSize: 13 }}>Download one student&apos;s QR code or ID card for attendance</p>
         </div>
-        <div style={{ display: "flex", gap: 10 }}>
+        {isOwner && <div style={{ display: "flex", gap: 10 }}>
           <button onClick={printAll} style={{ display: "flex", alignItems: "center", gap: 6, padding: "9px 18px", border: "1px solid var(--admin-card-border)", borderRadius: 100, background: "var(--admin-input-bg)", color: "var(--admin-text)", fontSize: 13, fontWeight: 500, cursor: "pointer" }}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <polyline points="6 9 6 2 18 2 18 9"/>
@@ -196,7 +202,7 @@ export default function QRCodesPage() {
           >
             ID cards ({filtered.length})
           </button>
-        </div>
+        </div>}
       </div>
 
       <ErpSyncBar onSynced={load} />
