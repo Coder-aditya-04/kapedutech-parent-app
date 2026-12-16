@@ -30,6 +30,12 @@ export default function BatchesPage() {
   const [deleteTarget, setDeleteTarget] = useState<Analytics | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [q, setQ] = useState("");
+  const [renameTarget, setRenameTarget] = useState<Analytics | null>(null);
+  const [renameTo, setRenameTo] = useState("");
+  const [renaming, setRenaming] = useState(false);
+  const [showNames, setShowNames] = useState(false);
+  const [nameList, setNameList] = useState<{ name: string; center: string; students: number }[] | null>(null);
+  const [copied, setCopied] = useState(false);
 
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -84,6 +90,46 @@ export default function BatchesPage() {
     setDeleting(false);
   }
 
+  function openRename(b: Analytics) { setRenameTarget(b); setRenameTo(b.name); }
+
+  async function handleRename(e: React.SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const b = renameTarget;
+    const name = renameTo.replace(/\s+/g, " ").trim();
+    if (!b || !name || name === b.name) return;
+    setRenaming(true);
+    try {
+      const res = await fetch(`/api/admin/batches/${b.id}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }),
+      });
+      const d = await res.json();
+      if (res.ok) { showToast(`Renamed to ${d.name}. ${d.moved} student${d.moved !== 1 ? "s" : ""} moved with it.`, true); setRenameTarget(null); load(true); }
+      else showToast(d.message ?? "Could not rename", false);
+    } catch { showToast("No internet connection", false); }
+    setRenaming(false);
+  }
+
+  async function openNames() {
+    setShowNames(true); setNameList(null); setCopied(false);
+    try {
+      const res = await fetch("/api/admin/batches/erp-names");
+      const d = res.ok ? await res.json() : { batches: [] };
+      setNameList((d.batches as { name: string; center: string; students: number }[]).filter(b => b.name !== "New from ERP"));
+    } catch { setNameList([]); }
+  }
+
+  const namesText = (nameList ?? []).length === 0 ? "" : CENTERS.map(c => {
+    const list = (nameList ?? []).filter(b => b.center === c);
+    return list.length ? `${c}\n${list.map(b => `- ${b.name}`).join("\n")}` : "";
+  }).filter(Boolean).join("\n\n");
+
+  async function copyNames() {
+    try { await navigator.clipboard.writeText(namesText); setCopied(true); setTimeout(() => setCopied(false), 2500); }
+    catch { showToast("Could not copy. Select the list and copy it.", false); }
+  }
+
+  const closeRename = useCallback(() => setRenameTarget(null), []);
+  const closeNames = useCallback(() => setShowNames(false), []);
   const closeCreate = useCallback(() => setShowCreateModal(false), []);
   const closeDelete = useCallback(() => setDeleteTarget(null), []);
   const needle = q.trim().toLowerCase();
@@ -115,6 +161,49 @@ export default function BatchesPage() {
         </Sheet>
       )}
 
+      {renameTarget && (
+        <Sheet title="Rename batch" sub={`${renameTarget.center} · ${renameTarget.totalStudents} students move with it`} onClose={closeRename} width={480}>
+          <form onSubmit={handleRename} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <label className="kit-field"><span>New name</span>
+              <input className="kit-input" autoFocus value={renameTo} onChange={e => setRenameTo(e.target.value)} maxLength={60} />
+            </label>
+            <p className="kap-sub" style={{ margin: 0, lineHeight: 1.55 }}>
+              Students, attendance and results stay as they are. The old name <b style={{ color: "var(--admin-text)" }}>“{renameTarget.name}”</b> is kept as this batch&apos;s ERP name,
+              so new ERP students still come here. Put the same new name in the ERP when you can.
+            </p>
+            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 4 }}>
+              <button type="button" className="kap-btn kap-btn-line" onClick={closeRename}>Cancel</button>
+              <button type="submit" className="kap-btn kap-btn-ink" disabled={renaming || !renameTo.trim() || renameTo.trim() === renameTarget.name} style={{ opacity: renaming || !renameTo.trim() || renameTo.trim() === renameTarget.name ? 0.55 : 1 }}>
+                {renaming ? "Saving…" : "Save name"}
+              </button>
+            </div>
+          </form>
+        </Sheet>
+      )}
+
+      {showNames && (
+        <Sheet title="Batch names for the ERP" sub="Give this list to the ERP team so both apps use the same names." onClose={closeNames} width={560}
+          footer={<>
+            <span className="kap-sub" style={{ flex: 1, margin: 0 }}>{nameList ? `${nameList.length} batches` : ""}</span>
+            <button type="button" className="kap-btn kap-btn-ink" onClick={copyNames} disabled={!namesText}><Icon name={copied ? "check" : "clipboard"} size={14} /> {copied ? "Copied" : "Copy list"}</button>
+          </>}>
+          {!nameList ? <div className="rs-skel" style={{ height: 180 }} /> : nameList.length === 0 ? <p className="kap-sub">No batches yet.</p> : (
+            <div className="bt-names">
+              {CENTERS.map(c => {
+                const list = nameList.filter(b => b.center === c);
+                if (!list.length) return null;
+                return (
+                  <div key={c}>
+                    <h3>{c}</h3>
+                    {list.map(b => <div key={b.name} className="bt-names-row"><b>{b.name}</b><span>{b.students} students</span></div>)}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </Sheet>
+      )}
+
       {deleteTarget && (
         <Sheet title="Delete this batch?" onClose={closeDelete} width={440}
           footer={<>
@@ -130,7 +219,10 @@ export default function BatchesPage() {
       )}
 
       <PageHead crumb="Batches" title="Batches" sub="Every batch with its attendance over the last 30 days"
-        actions={<button type="button" className="kap-btn kap-btn-ink" onClick={() => setShowCreateModal(true)}><Icon name="folder" size={14} /> New batch</button>} />
+        actions={<>
+          <button type="button" className="kap-btn kap-btn-line" onClick={openNames}><Icon name="clipboard" size={14} /> Names for the ERP</button>
+          <button type="button" className="kap-btn kap-btn-ink" onClick={() => setShowCreateModal(true)}><Icon name="folder" size={14} /> New batch</button>
+        </>} />
 
       <div className="kit-grid4">
         <Tile tone="butter" icon="folder" label="Batches" value={loading ? "—" : <CountUp value={batches.length} />} sub={filterCenter || "Both centres"} />
@@ -167,6 +259,7 @@ export default function BatchesPage() {
                     <h2 className="bt-name" title={batch.name}>{batch.name}</h2>
                     <span className="bt-centre"><Icon name="pin" size={12} /> {batch.center}</span>
                   </div>
+                  <button type="button" className="kit-iconbtn bt-edit" onClick={() => openRename(batch)} aria-label={`Rename ${batch.name}`} title="Rename batch"><Icon name="edit" size={15} /></button>
                   <button type="button" className="kit-iconbtn" onClick={() => setDeleteTarget(batch)} aria-label={`Delete ${batch.name}`} title="Delete batch"><Icon name="trash" size={15} /></button>
                 </div>
                 <button type="button" className="bt-body" onClick={open} aria-label={`Open ${batch.name}`}>

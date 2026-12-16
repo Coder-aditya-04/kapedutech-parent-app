@@ -55,6 +55,7 @@ export async function GET(
       enrollmentNo: student.enrollmentNo,
       batch: student.batch,
       center: student.center,
+      qrCode: student.qrCode,
       parent: student.parent,
       details: {
         course: student.course, dob: student.dob, gender: student.gender,

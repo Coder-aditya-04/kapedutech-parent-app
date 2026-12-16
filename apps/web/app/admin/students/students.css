@@ -1,0 +1,27 @@
+/* Students list. Uses kit.css, results.css and batches.css (bt-mono, tone-*). */
+.st-card { padding: 8px 10px 4px; overflow-x: auto; }
+.st-table tbody tr:hover { background: rgba(var(--g-sage), .07); }
+.st-on { background: rgba(var(--g-sage), .1); }
+.st-check { width: 16px; height: 16px; accent-color: var(--kap-ink); cursor: pointer; }
+.st-who { display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; min-width: 0; max-width: 300px; }
+.st-who:focus-visible { outline: 2px solid var(--kap-ok); outline-offset: 2px; border-radius: 12px; }
+.st-av { width: 38px; height: 38px; border-radius: 13px; font-size: 12.5px; }
+.st-name { display: block; font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
+.st-who:hover .st-name { text-decoration: underline; text-underline-offset: 3px; }
+.st-batch { display: inline-block; max-width: 190px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; padding: 4px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600; background: var(--kap-hair); color: var(--admin-text); }
+.st-phone { color: var(--admin-text-muted); text-decoration: none; }
+.st-phone:hover { color: var(--admin-text); text-decoration: underline; }
+.st-email { color: var(--admin-text-muted); max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.st-actions { display: flex; justify-content: flex-end; gap: 2px; }
+.kit-iconbtn.st-open:hover { color: var(--admin-bg); background: var(--kap-ink); }
+.st-more { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 14px 0 12px; border-top: 1px solid var(--kap-hair); }
+.st-pill-select { width: auto; min-width: 190px; max-width: 260px; border-radius: 999px; padding-right: 32px; }
+.st-form { display: flex; flex-direction: column; gap: 12px; }
+.st-form-h { margin: 6px 0 0; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: var(--admin-text-faint); }
+.st-form-h:first-child { margin-top: 0; }
+.st-form-foot { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+.st-opt { font-style: normal; font-weight: 500; color: var(--admin-text-faint); margin-left: 6px; font-size: 11.5px; }
+@media (max-width: 720px) {
+  .st-pill-select { min-width: 0; flex: 1; }
+  .st-who { max-width: 200px; }
+}

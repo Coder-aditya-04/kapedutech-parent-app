@@ -212,3 +212,11 @@
   .kap-hero { box-shadow: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .kap-tile, .kap-card { box-shadow: 0 0 0 1px #E4E0D8 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* Top bar actions: edit, QR, ID card, print. */
+.sp-top-acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 720px) {
+  .sp-top { flex-wrap: wrap; }
+  .sp-top-acts { width: 100%; justify-content: flex-start; }
+  .sp-top-acts .kap-btn { flex: 1 1 auto; justify-content: center; }
+}
