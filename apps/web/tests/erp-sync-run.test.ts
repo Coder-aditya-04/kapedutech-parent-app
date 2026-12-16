@@ -109,21 +109,30 @@ describe("runErpSync", () => {
     expect(db.students.find(s => s.enrollmentNo === "110260002")!.batch).toBe("NEET Growth");
   });
 
-  it("from the 2026-27 session uses the ERP batch itself and follows ERP transfers", async () => {
+  it("from the 2026-27 session follows ERP transfers into the linked KAP batches, never making ERP batches", async () => {
+    db.batches.push({ name: "JEE Growth 3", center: "Nashik Road", erpNames: ["JEE Growth 3_NR"] });
     const res = await runErpSync("test", [
-      { id: "N1", data: adm("110270001", "Kiran Pawar", "9000000011", "NEET_Conquer") },
-      { id: "N2", data: adm("110270002", "Neha Pawar", "9000000012", "neet growth") },
+      { id: "N1", data: adm("110270001", "Kiran Pawar", "9000000011", "NEET Growth 2027") },
+      { id: "N2", data: adm("110270002", "Neha Pawar", "9000000012", "NEET_Conquer") },
     ]);
     expect(res.created).toBe(2);
     const batchOf = (roll: string) => db.students.find(s => s.enrollmentNo === roll)!.batch;
-    expect(batchOf("110270001")).toBe("NEET_Conquer");
-    expect(batchOf("110270002")).toBe("NEET Growth"); // same name, KAP spelling
-    expect(db.batches.map(b => b.name)).toContain("NEET_Conquer");
-    expect(db.batches.map(b => b.name)).not.toContain(HOLD_BATCH);
+    expect(batchOf("110270001")).toBe("NEET Growth");
+    expect(batchOf("110270002")).toBe(HOLD_BATCH);
+    expect(db.batches.map(b => b.name)).not.toContain("NEET_Conquer");
 
-    // Transfer done in the ERP: KAP Connect follows.
+    // Transfer in the ERP to a linked batch: KAP Connect follows.
     await runErpSync("test", [{ id: "N1", data: adm("110270001", "Kiran Pawar", "9000000011", "JEE Growth 3_NR") }]);
-    expect(batchOf("110270001")).toBe("JEE Growth 3_NR");
+    expect(batchOf("110270001")).toBe("JEE Growth 3");
+    // Transfer to an unlinked ERP batch: stays put, flagged.
+    const r3 = await runErpSync("test", [{ id: "N1", data: adm("110270001", "Kiran Pawar", "9000000011", "Some New Batch") }]);
+    expect(batchOf("110270001")).toBe("JEE Growth 3");
+    expect(r3.problems).toContainEqual(expect.objectContaining({ erpBatch: "Some New Batch" }));
+    expect(db.batches.map(b => b.name)).not.toContain("Some New Batch");
+    // Once its ERP batch is linked, the waiting student moves in.
+    db.batches.find(b => b.name === "Neet Excel_NR")!.erpNames.push("NEET_Conquer");
+    await runErpSync("test", [{ id: "N2", data: adm("110270002", "Neha Pawar", "9000000012", "NEET_Conquer") }]);
+    expect(batchOf("110270002")).toBe("Neet Excel_NR");
   });
 
   it("keeps the KAP Connect batch for earlier-session students even if the ERP batch changes", async () => {

@@ -75,8 +75,9 @@ export default function ErpBatchNames() {
     <div style={card}>
       <div style={{ fontSize: 15, fontWeight: 700, color: "var(--admin-text)" }}>ERP batch names</div>
       <p style={{ margin: "4px 0 16px", fontSize: 12, color: "var(--admin-text-faint)", lineHeight: 1.5 }}>
-        From the 2026-27 session (roll numbers 11027…, 11127…) students go into their ERP batch as it is, and a batch
-        change in the ERP moves them here too: no link needed. For earlier students: the ERP sync never makes ERP batches. A new student whose ERP batch is not linked waits in &quot;New from ERP&quot;.
+        The ERP sync never makes batches: it uses your KAP Connect batches through these links. A new student whose ERP
+        batch is not linked waits in &quot;New from ERP&quot;. From the 2026-27 session (roll numbers 11027…, 11127…) a batch
+        change in the ERP also moves the student here. Earlier students keep their batch.
         Link the ERP batch to your KAP Connect batch: waiting students move in, any old ERP batch is emptied and removed,
         and later students from the ERP go straight into your batch.
       </p>
