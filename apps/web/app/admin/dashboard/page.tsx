@@ -4,9 +4,6 @@ import { useRouter } from "next/navigation";
 import { usePolling } from "@/lib/usePolling";
 import { useAdminMe } from "@/lib/useAdminMe";
 import { CountUp, SegPill } from "../ui";
-import {
-  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
-} from "recharts";
 
 type Student = { id: string; name: string; enrollmentNo: string; batch: string; parent: { phone: string; name: string } };
 type AttendanceRecord = { id: string; studentId: string; date: string; type: "PUNCH_IN" | "PUNCH_OUT"; markedAt: string; student: Student };
@@ -53,6 +50,31 @@ function Sparkline({ data, color = "#5B83E0", w = 120, h = 36 }: { data: number[
 }
 
 const CENTERS = ["All", "College Road", "Nashik Road"];
+
+// One colour per batch (calm, ERP palette), so every ring is easy to tell apart.
+const RING_COLORS = ["#4FA572", "#5B83E0", "#E07B5C", "#8C74D6", "#D9A030", "#3BA7A4", "#D9719E", "#6F8F3A"];
+
+/** Attendance ring for one batch: the arc draws in, the % counts up. */
+function BatchRing({ name, pct, students, color, delay, onClick }: { name: string; pct: number; students: number; color: string; delay: number; onClick: () => void }) {
+  const r = 38, c = 2 * Math.PI * r;
+  const low = pct < 75;
+  return (
+    <button type="button" className="kap-ring kap-rise" style={{ animationDelay: `${delay}s` }} onClick={onClick} title={`${name}: ${pct}% attendance`}>
+      <div className="kap-ring-dial">
+        <svg width="96" height="96" viewBox="0 0 96 96" aria-hidden="true">
+          <circle cx="48" cy="48" r={r} fill="none" stroke="var(--kap-track)" strokeWidth="9" />
+          <circle cx="48" cy="48" r={r} fill="none" stroke={color} strokeWidth="9" strokeLinecap="round"
+            strokeDasharray={c} transform="rotate(-90 48 48)" className="kap-ring-arc"
+            style={{ ["--ring-off" as string]: `${c * (1 - Math.min(100, pct) / 100)}`, ["--ring-c" as string]: `${c}`, animationDelay: `${delay + 0.15}s` }} />
+        </svg>
+        <span className="kap-ring-n"><CountUp value={pct} /><small>%</small></span>
+      </div>
+      <span className="kap-ring-name">{name}</span>
+      <span className="kap-ring-sub">{students} students</span>
+      <span className={`kap-tag ${low ? "kap-tag-warn" : "kap-tag-ok"}`}>{low ? "Below 75%" : "On track"}</span>
+    </button>
+  );
+}
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -171,7 +193,7 @@ export default function DashboardPage() {
   const atRiskBatches = batches.filter(b => b.totalStudents > 0 && b.avgAttendancePct < 75).sort((a, b) => a.avgAttendancePct - b.avgAttendancePct);
   const batchChartData = (batchChartBatches.length > 0 ? batchChartBatches : batches)
     .filter(b => b.totalStudents > 0 && b.avgAttendancePct > 0)
-    .map(b => ({ name: b.name, fullName: b.name, pct: b.avgAttendancePct, fill: attColor(b.avgAttendancePct) }))
+    .map(b => ({ name: b.name, pct: b.avgAttendancePct, students: b.totalStudents }))
     .sort((a, b) => b.pct - a.pct);
   const dateStr = new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const refreshStr = lastRefresh.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
@@ -276,8 +298,8 @@ export default function DashboardPage() {
           <div style={{ ...card, padding: 22 }}>
             <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 16, flexWrap: "wrap", gap: 10 }}>
               <div>
-                <div style={{ fontSize: 14, fontWeight: 700, color: "var(--admin-text)" }}>Batch Performance</div>
-                <div style={{ fontSize: 11, color: "var(--admin-text-faint)", marginTop: 2 }}>Average attendance % · last 30 days</div>
+                <div style={{ fontSize: 14, fontWeight: 700, color: "var(--admin-text)" }}>Batch attendance</div>
+                <div style={{ fontSize: 11, color: "var(--admin-text-faint)", marginTop: 2 }}>Attendance in the last 30 days</div>
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                 {/* Center dropdown */}
@@ -288,12 +310,6 @@ export default function DashboardPage() {
                 >
                   {["All", "College Road", "Nashik Road"].map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
-                {[{ label: "≥75%", color: "#2F9467" }, { label: "50–75%", color: "#D9A030" }, { label: "<50%", color: "#E07B5C" }].map(l => (
-                  <div key={l.label} style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 10, color: "var(--admin-text-faint)" }}>
-                    <div style={{ width: 7, height: 7, borderRadius: 2, background: l.color }} />
-                    {l.label}
-                  </div>
-                ))}
               </div>
             </div>
             {batchChartData.length === 0 ? (
@@ -303,37 +319,12 @@ export default function DashboardPage() {
                   : "No batches found for this center"}
               </div>
             ) : (
-              <ResponsiveContainer width="100%" height={Math.max(160, batchChartData.length * 52)}>
-                <BarChart data={batchChartData} margin={{ top: 4, right: 8, left: 0, bottom: batchChartData.length > 4 ? 50 : 16 }} barCategoryGap="30%">
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(128,128,128,0.10)" vertical={false} />
-                  <XAxis
-                    dataKey="name"
-                    tick={{ fontSize: 10, fill: "var(--admin-text-faint)" as string }}
-                    axisLine={false}
-                    tickLine={false}
-                    angle={batchChartData.length > 4 ? -35 : 0}
-                    textAnchor={batchChartData.length > 4 ? "end" : "middle"}
-                    interval={0}
-                  />
-                  <YAxis domain={[0, 100]} tick={{ fontSize: 10, fill: "var(--admin-text-faint)" as string }} axisLine={false} tickLine={false} tickFormatter={v => `${v}%`} width={36} />
-                  <Tooltip
-                    cursor={{ fill: "rgba(128,128,128,0.05)" }}
-                    content={({ active, payload }) => {
-                      if (!active || !payload?.length) return null;
-                      const d = payload[0].payload;
-                      return (
-                        <div style={{ background: "var(--admin-card-bg)", border: "1px solid var(--admin-card-border)", borderRadius: 10, padding: "8px 12px", fontSize: 12 }}>
-                          <div style={{ fontWeight: 700, color: "var(--admin-text)", marginBottom: 2 }}>{d.fullName}</div>
-                          <div style={{ color: d.fill, fontWeight: 700 }}>{d.pct}% attendance</div>
-                        </div>
-                      );
-                    }}
-                  />
-                  <Bar dataKey="pct" name="Attendance" radius={[6, 6, 0, 0]} maxBarSize={40}
-                    label={{ position: "top", fontSize: 10, fontWeight: 700, formatter: (v: unknown) => `${v}%`, fill: "var(--admin-text-faint)" as string }}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
+              <div className="kap-rings">
+                {batchChartData.map((d, i) => (
+                  <BatchRing key={d.name} name={d.name} pct={d.pct} students={d.students} color={RING_COLORS[i % RING_COLORS.length]!} delay={i * 0.06}
+                    onClick={() => router.push(`/admin/batches/${encodeURIComponent(d.name)}`)} />
+                ))}
+              </div>
             )}
           </div>
 

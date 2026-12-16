@@ -422,3 +422,20 @@
 .kap-login-go:disabled { opacity: .6; cursor: default; }
 .kap-login-note { margin: 4px 0 0; font-size: 12px; color: var(--admin-text-faint); text-align: center; }
 .kap-admin .kap-field input:focus-visible { outline: none; }
+
+/* Dashboard: one attendance ring per batch. */
+.kap-rings { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; }
+.kap-ring {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 10px 14px; border: 0; cursor: pointer;
+  border-radius: 20px; background: var(--admin-input-bg); box-shadow: inset 0 0 0 1px var(--kap-hair);
+  font: inherit; color: inherit; transition: transform .3s var(--kap-ease), box-shadow .3s ease;
+}
+.kap-ring:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1px var(--kap-hair), 0 16px 30px -18px rgba(38, 60, 86, .35); }
+.kap-ring-dial { position: relative; width: 96px; height: 96px; margin-bottom: 6px; }
+.kap-ring-arc { stroke-dashoffset: var(--ring-off); animation: kapRing 1.1s var(--kap-ease) both; }
+@keyframes kapRing { from { stroke-dashoffset: var(--ring-c); } }
+.kap-ring-n { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 800; letter-spacing: -.03em; color: var(--admin-text); }
+.kap-ring-n small { font-size: 12px; font-weight: 700; opacity: .7; margin-left: 1px; }
+.kap-ring-name { font-size: 13px; font-weight: 700; color: var(--admin-text); text-align: center; line-height: 1.25; max-width: 100%; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.kap-ring-sub { font-size: 11.5px; color: var(--admin-text-muted); margin-bottom: 4px; }
+.kap-ring .kap-tag { font-size: 11px; padding: 2px 9px; }
