@@ -73,11 +73,11 @@ const labelStyle: React.CSSProperties = {
   letterSpacing: 0.5, marginBottom: 4,
 };
 
-const RANK_COLORS = ["#F59E0B", "#6366F1", "#059669"];
+const RANK_COLORS = ["#D9A030", "#5B6FD6", "#2F8A57"];
 function scoreColor(pct: number) {
-  if (pct >= 70) return "#059669";
-  if (pct >= 50) return "#F59E0B";
-  return "#EF4444";
+  if (pct >= 70) return "#2F8A57";
+  if (pct >= 50) return "#D9A030";
+  return "#D9654A";
 }
 
 function AnalyticsView({ test, center, onBack }: { test: TestMeta; center: string; onBack: () => void }) {
@@ -123,7 +123,7 @@ function AnalyticsView({ test, center, onBack }: { test: TestMeta; center: strin
   filteredResults.forEach(r => Object.keys(r.scores).forEach(s => subjectSet.add(s)));
   const subjects = Array.from(subjectSet);
 
-  const SUBJECT_COLORS = ["#6366F1", "#059669", "#F59E0B", "#EF4444", "#EC4899"];
+  const SUBJECT_COLORS = ["#5B6FD6", "#2F8A57", "#D9A030", "#D9654A", "#D9719E"];
   const subjectAvgs = subjects.map((s, i) => ({
     subject: s,
     avg: Math.round(filteredResults.reduce((a, r) => a + ((r.scores as Record<string, number>)[s] ?? 0), 0) / filteredResults.length),
@@ -143,10 +143,10 @@ function AnalyticsView({ test, center, onBack }: { test: TestMeta; center: strin
   });
 
   const statCards = [
-    { label: "Topper", value: topper.student.name.split(" ")[0], sub: `${topper.percentage.toFixed(1)}%`, color: "#F59E0B" },
-    { label: "Class Average", value: `${avg.toFixed(1)}%`, sub: `${avgTotal} avg marks`, color: "#6366F1" },
-    { label: "Lowest Score", value: lowest.student.name.split(" ")[0], sub: `${lowest.percentage.toFixed(1)}%`, color: "#EF4444" },
-    { label: "Total Students", value: String(filteredResults.length), sub: `${filteredResults.filter(r => r.percentage >= 60).length} above 60%`, color: "#059669" },
+    { label: "Topper", value: topper.student.name.split(" ")[0], sub: `${topper.percentage.toFixed(1)}%`, color: "#D9A030" },
+    { label: "Class Average", value: `${avg.toFixed(1)}%`, sub: `${avgTotal} avg marks`, color: "#5B6FD6" },
+    { label: "Lowest Score", value: lowest.student.name.split(" ")[0], sub: `${lowest.percentage.toFixed(1)}%`, color: "#D9654A" },
+    { label: "Total Students", value: String(filteredResults.length), sub: `${filteredResults.filter(r => r.percentage >= 60).length} above 60%`, color: "#2F8A57" },
   ];
 
   return (
@@ -156,7 +156,7 @@ function AnalyticsView({ test, center, onBack }: { test: TestMeta; center: strin
           position: "fixed", top: 24, right: 24, zIndex: 200,
           background: "var(--admin-card-bg)",
           border: `1px solid ${editToast.ok ? "rgba(5,150,105,0.3)" : "rgba(220,38,38,0.3)"}`,
-          color: editToast.ok ? "#059669" : "#EF4444",
+          color: editToast.ok ? "#2F8A57" : "#D9654A",
           padding: "12px 20px", borderRadius: 12, fontWeight: 600, fontSize: 14,
           boxShadow: "0 8px 28px rgba(0,0,0,0.2)",
         }}>
@@ -188,10 +188,10 @@ function AnalyticsView({ test, center, onBack }: { test: TestMeta; center: strin
         {canManage && <button
           onClick={() => setEditing(e => !e)}
           style={{
-            border: `1px solid ${editing ? "#DC2626" : "var(--admin-card-border)"}`,
+            border: `1px solid ${editing ? "#C0492C" : "var(--admin-card-border)"}`,
             background: editing ? "rgba(220,38,38,0.1)" : "var(--admin-input-bg)",
             borderRadius: 8, padding: "6px 14px", cursor: "pointer",
-            fontSize: 13, color: editing ? "#DC2626" : "var(--admin-text-muted)", fontWeight: 600,
+            fontSize: 13, color: editing ? "#C0492C" : "var(--admin-text-muted)", fontWeight: 600,
           }}
         >{editing ? "✓ Done" : "✎ Edit"}</button>}
       </div>
@@ -217,7 +217,7 @@ function AnalyticsView({ test, center, onBack }: { test: TestMeta; center: strin
               <XAxis dataKey="range" tick={{ fontSize: 11, fill: "var(--admin-text-faint)" as string }} />
               <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "var(--admin-text-faint)" as string }} />
               <Tooltip contentStyle={{ background: "var(--admin-card-bg)", border: "1px solid var(--admin-card-border)", borderRadius: 10, color: "var(--admin-text)" }} cursor={{ fill: "rgba(128,128,128,0.08)" }} />
-              <Bar dataKey="count" name="Students" fill="#6366F1" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="count" name="Students" fill="#5B6FD6" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -243,7 +243,7 @@ function AnalyticsView({ test, center, onBack }: { test: TestMeta; center: strin
           <p style={{ margin: 0, fontSize: 14, fontWeight: 700, color: "var(--admin-text)" }}>
             Full Leaderboard {filterBatch !== "All" && <span style={{ color: "var(--admin-accent)", fontWeight: 400, fontSize: 12 }}>— {filterBatch}</span>}
           </p>
-          {editing && <p style={{ margin: 0, fontSize: 12, color: "#DC2626", fontStyle: "italic" }}>Click × to remove a student from this result</p>}
+          {editing && <p style={{ margin: 0, fontSize: 12, color: "#C0492C", fontStyle: "italic" }}>Click × to remove a student from this result</p>}
         </div>
         <div style={{ overflowX: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
@@ -263,7 +263,7 @@ function AnalyticsView({ test, center, onBack }: { test: TestMeta; center: strin
                       <button
                         onClick={() => handleRemoveStudent(r.id, r.student.name)}
                         disabled={removingId === r.id}
-                        style={{ border: "none", background: "rgba(220,38,38,0.12)", color: "#EF4444", borderRadius: 4, width: 22, height: 22, cursor: "pointer", fontSize: 14, padding: 0, lineHeight: "22px", textAlign: "center" as const }}
+                        style={{ border: "none", background: "rgba(220,38,38,0.12)", color: "#D9654A", borderRadius: 4, width: 22, height: 22, cursor: "pointer", fontSize: 14, padding: 0, lineHeight: "22px", textAlign: "center" as const }}
                         title="Remove from results"
                       >{removingId === r.id ? "…" : "×"}</button>
                     </td>
@@ -298,10 +298,10 @@ function AnalyticsView({ test, center, onBack }: { test: TestMeta; center: strin
       {/* Below 40% warning */}
       {filteredResults.filter(r => r.percentage < 40).length > 0 && (
         <div style={{ background: "rgba(220,38,38,0.08)", border: "1px solid rgba(220,38,38,0.25)", borderRadius: 14, padding: 16, marginBottom: 20 }}>
-          <p style={{ margin: "0 0 8px", fontSize: 13, fontWeight: 700, color: "#EF4444" }}>⚠️ Students Below 40% — Need Attention</p>
+          <p style={{ margin: "0 0 8px", fontSize: 13, fontWeight: 700, color: "#D9654A" }}>⚠️ Students Below 40% — Need Attention</p>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
             {filteredResults.filter(r => r.percentage < 40).map(r => (
-              <span key={r.id} style={{ background: "rgba(220,38,38,0.08)", border: "1px solid rgba(220,38,38,0.2)", borderRadius: 8, padding: "4px 12px", fontSize: 12, color: "#EF4444" }}>
+              <span key={r.id} style={{ background: "rgba(220,38,38,0.08)", border: "1px solid rgba(220,38,38,0.2)", borderRadius: 8, padding: "4px 12px", fontSize: 12, color: "#D9654A" }}>
                 {r.student.name} — {r.percentage.toFixed(1)}%
               </span>
             ))}
@@ -468,7 +468,7 @@ function ResultsPageInner() {
       position: "fixed", top: 24, right: 24, zIndex: 200,
       background: "var(--admin-card-bg)",
       border: `1px solid ${toast.ok ? "rgba(5,150,105,0.3)" : "rgba(220,38,38,0.3)"}`,
-      color: toast.ok ? "#059669" : "#EF4444",
+      color: toast.ok ? "#2F8A57" : "#D9654A",
       padding: "12px 20px", borderRadius: 12, fontWeight: 600, fontSize: 14,
       boxShadow: "0 8px 28px rgba(0,0,0,0.2)",
     }}>
@@ -498,7 +498,7 @@ function ResultsPageInner() {
         </p>
         <div style={{ display: "flex", gap: 10 }}>
           <button onClick={() => setDeleteTarget(null)} style={{ flex: 1, padding: "10px", border: "1.5px solid var(--admin-card-border)", borderRadius: 10, background: "var(--admin-card-bg)", color: "var(--admin-text)", fontSize: 14, fontWeight: 600, cursor: "pointer" }}>Cancel</button>
-          <button onClick={handleDeleteTest} disabled={deleting} style={{ flex: 1, padding: "10px", border: "none", borderRadius: 10, background: deleting ? "#FCA5A5" : "#DC2626", color: "#fff", fontSize: 14, fontWeight: 700, cursor: deleting ? "not-allowed" : "pointer" }}>
+          <button onClick={handleDeleteTest} disabled={deleting} style={{ flex: 1, padding: "10px", border: "none", borderRadius: 10, background: deleting ? "#FCA5A5" : "#C0492C", color: "#fff", fontSize: 14, fontWeight: 700, cursor: deleting ? "not-allowed" : "pointer" }}>
             {deleting ? "Deleting..." : "Delete Test"}
           </button>
         </div>
@@ -508,12 +508,12 @@ function ResultsPageInner() {
 
   const testAccentColor = (name: string) => {
     const l = name.toLowerCase();
-    if (l.includes("crt")) return "#6366F1";
-    if (l.includes("minor")) return "#059669";
-    if (l.includes("mock")) return "#8B5CF6";
-    if (l.includes("neet")) return "#EC4899";
-    if (l.includes("jee")) return "#3B82F6";
-    return "#F59E0B";
+    if (l.includes("crt")) return "#5B6FD6";
+    if (l.includes("minor")) return "#2F8A57";
+    if (l.includes("mock")) return "#8C74D6";
+    if (l.includes("neet")) return "#D9719E";
+    if (l.includes("jee")) return "#5B83E0";
+    return "#D9A030";
   };
 
   const uploadForm = (
@@ -597,7 +597,7 @@ function ResultsPageInner() {
                   {headers.map(h => <option key={h} value={h}>{h}</option>)}
                 </select>
                 <input type="number" placeholder="Max" min={1} value={sub.max || ""} onChange={e => setMappings(m => { const s = [...m.subjects]; s[i] = { ...s[i], max: parseInt(e.target.value) || 100 }; return { ...m, subjects: s }; })} style={{ ...inp, fontSize: 13 }} />
-                <button onClick={() => setMappings(m => ({ ...m, subjects: m.subjects.filter((_, j) => j !== i) }))} style={{ border: "none", background: "rgba(220,38,38,0.15)", color: "#EF4444", borderRadius: 6, cursor: "pointer" }}>✕</button>
+                <button onClick={() => setMappings(m => ({ ...m, subjects: m.subjects.filter((_, j) => j !== i) }))} style={{ border: "none", background: "rgba(220,38,38,0.15)", color: "#D9654A", borderRadius: 6, cursor: "pointer" }}>✕</button>
               </div>
             ))}
           </div>
@@ -613,7 +613,7 @@ function ResultsPageInner() {
       {preview.length > 0 && (
         <>
           <div style={{ background: "rgba(5,150,105,0.1)", border: "1px solid rgba(5,150,105,0.25)", borderRadius: 10, padding: 12, marginBottom: 14 }}>
-            <p style={{ margin: "0 0 6px", fontSize: 13, color: "#059669", fontWeight: 600 }}>✓ {preview.length} matched ({parsed.length - preview.length} unmatched)</p>
+            <p style={{ margin: "0 0 6px", fontSize: 13, color: "#2F8A57", fontWeight: 600 }}>✓ {preview.length} matched ({parsed.length - preview.length} unmatched)</p>
             <div style={{ maxHeight: 120, overflowY: "auto" }}>
               {preview.slice(0, 8).map((r, i) => <p key={i} style={{ margin: "2px 0", fontSize: 12, color: "var(--admin-text-muted)" }}>#{r.rank} {r.name} — {r.total} marks</p>)}
               {preview.length > 8 && <p style={{ fontSize: 12, color: "var(--admin-text-faint)", margin: "4px 0 0" }}>...and {preview.length - 8} more</p>}
@@ -734,7 +734,7 @@ function ResultsPageInner() {
                     </div>
                     {canManage && <button
                       onClick={() => setDeleteTarget(t)}
-                      style={{ border: "none", background: "rgba(220,38,38,0.07)", color: "#EF4444", borderRadius: 7, width: 26, height: 26, cursor: "pointer", fontSize: 12, flexShrink: 0, marginLeft: 6, lineHeight: "26px", textAlign: "center" as const }}
+                      style={{ border: "none", background: "rgba(220,38,38,0.07)", color: "#D9654A", borderRadius: 7, width: 26, height: 26, cursor: "pointer", fontSize: 12, flexShrink: 0, marginLeft: 6, lineHeight: "26px", textAlign: "center" as const }}
                       title="Delete test"
                     >🗑</button>}
                   </div>

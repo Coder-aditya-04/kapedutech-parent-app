@@ -36,7 +36,7 @@ type BatchDetail = {
 
 // ── Palette & helpers ─────────────────────────────────────────────────────────
 
-const PALETTE = ["#1D6BF3","#7C3AED","#0D9488","#B45309","#0891B2","#BE185D","#16A34A","#DC2626"];
+const PALETTE = ["#1D6BF3","#7C3AED","#3BA7A4","#B45309","#2E8FA5","#B5527F","#16A34A","#C0492C"];
 
 function batchAccent(name: string) {
   return PALETTE[name.split("").reduce((a, c) => a + c.charCodeAt(0), 0) % PALETTE.length];
@@ -44,9 +44,9 @@ function batchAccent(name: string) {
 function studentColor(name: string) {
   return PALETTE[(name.charCodeAt(0) + name.charCodeAt(name.length - 1)) % PALETTE.length];
 }
-function attColor(p: number) { return p >= 75 ? "#16A34A" : p >= 50 ? "#D97706" : "#DC2626"; }
+function attColor(p: number) { return p >= 75 ? "#16A34A" : p >= 50 ? "#B07A10" : "#C0492C"; }
 function attBg(p: number)    { return p >= 75 ? "rgba(22,163,74,0.1)" : p >= 50 ? "rgba(217,119,6,0.1)" : "rgba(220,38,38,0.1)"; }
-function scoreColor(p: number) { return p >= 70 ? "#16A34A" : p >= 50 ? "#D97706" : "#DC2626"; }
+function scoreColor(p: number) { return p >= 70 ? "#16A34A" : p >= 50 ? "#B07A10" : "#C0492C"; }
 function initials(n: string)   { return n.trim().split(/\s+/).slice(0,2).map(w => w[0]).join("").toUpperCase(); }
 function fmtDate(d: string)    { return new Date(d).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"2-digit"}); }
 function fmtAgo(ts: string | null) {
@@ -436,7 +436,7 @@ export default function BatchDetailPage() {
               ))
             : stats && [
                 { label:"Avg Attendance", val:stats.avgAtt, sfx:"%", color:attColor(stats.avgAtt), bg:attBg(stats.avgAtt), sub:"Last 30 days" },
-                { label:"Below 75%", val:stats.below75, sfx:"", color:stats.below75>0?"#DC2626":"#16A34A", bg:stats.below75>0?"rgba(220,38,38,0.09)":"rgba(22,163,74,0.09)", sub:`of ${data?.totalStudents} students` },
+                { label:"Below 75%", val:stats.below75, sfx:"", color:stats.below75>0?"#C0492C":"#16A34A", bg:stats.below75>0?"rgba(220,38,38,0.09)":"rgba(22,163,74,0.09)", sub:`of ${data?.totalStudents} students` },
                 { label:"Avg Score", val:stats.avgScore??0, sfx:stats.avgScore!=null?"%":"", color:stats.avgScore?scoreColor(stats.avgScore):"var(--admin-text-faint)" as string, bg:"var(--admin-input-bg)", sub:"All tests" },
                 { label:"Tests", val:stats.tests, sfx:"", color:accent, bg:`${accent}0D`, sub:"Uploaded" },
               ].map((s,i) => (

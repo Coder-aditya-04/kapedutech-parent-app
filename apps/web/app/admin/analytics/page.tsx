@@ -13,10 +13,10 @@ type TestMeta = { testName: string; testDate: string; count: number };
 type TestResult = { studentId: string; scores: Record<string, number>; student: { name: string; enrollmentNo: string; batch: string; center: string } };
 type SparkPoint = { date: string; label: string; cr: number; nr: number; total: number };
 
-const CR_COLOR = "#08BD80";
-const NR_COLOR = "#6366F1";
+const CR_COLOR = "#2F9467";
+const NR_COLOR = "#5B6FD6";
 
-function attColor(p: number) { return p >= 75 ? "#08BD80" : p >= 50 ? "#F59E0B" : "#FB923C"; }
+function attColor(p: number) { return p >= 75 ? "#2F9467" : p >= 50 ? "#D9A030" : "#E07B5C"; }
 
 const card: React.CSSProperties = {
   background: "var(--admin-card-bg)",
@@ -136,9 +136,9 @@ export default function AnalyticsPage() {
   const nrPresent = todayRecords.filter(r => r.type === "PUNCH_IN" && nrStudents.some(s => s.id === r.studentId)).length;
 
   const pieData = [
-    { name: "Full Day", value: completedIds.size, color: "#08BD80" },
-    { name: "In Progress", value: inProgressCount, color: "#F59E0B" },
-    { name: "Absent", value: absentCount, color: "#EF4444" },
+    { name: "Full Day", value: completedIds.size, color: "#2F9467" },
+    { name: "In Progress", value: inProgressCount, color: "#D9A030" },
+    { name: "Absent", value: absentCount, color: "#D9654A" },
   ].filter(d => d.value > 0);
 
   // Subject averages, filtered by batch
@@ -154,7 +154,7 @@ export default function AnalyticsPage() {
 
   const subjectAvgs = filteredResults.length > 0
     ? (() => {
-        const COLORS = ["#6366F1", "#08BD80", "#F59E0B", "#0891B2", "#8B5CF6", "#EC4899"];
+        const COLORS = ["#5B6FD6", "#2F9467", "#D9A030", "#2E8FA5", "#8C74D6", "#D9719E"];
         const subs = Object.keys(filteredResults[0]?.scores ?? {});
         return subs.map((s, i) => ({
           subject: s,
@@ -191,7 +191,7 @@ export default function AnalyticsPage() {
       {/* ── Center comparison hero ── */}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
         {[
-          { label: "College Road", present: crPresent, total: crStudents.length, color: CR_COLOR, softColor: "rgba(8,189,128,0.12)" },
+          { label: "College Road", present: crPresent, total: crStudents.length, color: CR_COLOR, softColor: "rgba(47,148,103,0.12)" },
           { label: "Nashik Road",  present: nrPresent, total: nrStudents.length, color: NR_COLOR, softColor: "rgba(99,102,241,0.12)" },
         ].map(c => {
           const pct = c.total > 0 ? Math.round(c.present / c.total * 100) : 0;
@@ -230,9 +230,9 @@ export default function AnalyticsPage() {
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             {[
               { label: "Total Enrolled",  value: students.length,    pct: 100, color: "var(--admin-accent)" },
-              { label: "Arrived Today",   value: presentIds.size,    pct: students.length > 0 ? Math.round(presentIds.size / students.length * 100) : 0, color: "#08BD80" },
-              { label: "Full Attendance", value: completedIds.size,  pct: students.length > 0 ? Math.round(completedIds.size / students.length * 100) : 0, color: "#6366F1" },
-              { label: "Absent",          value: absentCount,         pct: students.length > 0 ? Math.round(absentCount / students.length * 100) : 0, color: "#EF4444" },
+              { label: "Arrived Today",   value: presentIds.size,    pct: students.length > 0 ? Math.round(presentIds.size / students.length * 100) : 0, color: "#2F9467" },
+              { label: "Full Attendance", value: completedIds.size,  pct: students.length > 0 ? Math.round(completedIds.size / students.length * 100) : 0, color: "#5B6FD6" },
+              { label: "Absent",          value: absentCount,         pct: students.length > 0 ? Math.round(absentCount / students.length * 100) : 0, color: "#D9654A" },
             ].map((f, i) => (
               <div key={i}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
@@ -276,9 +276,9 @@ export default function AnalyticsPage() {
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             {[
-              { label: "Full Day",    value: completedIds.size, color: "#08BD80" },
-              { label: "In Progress", value: inProgressCount,   color: "#F59E0B" },
-              { label: "Absent",      value: absentCount,        color: "#EF4444" },
+              { label: "Full Day",    value: completedIds.size, color: "#2F9467" },
+              { label: "In Progress", value: inProgressCount,   color: "#D9A030" },
+              { label: "Absent",      value: absentCount,        color: "#D9654A" },
             ].map((item, i) => (
               <div key={i} style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -525,9 +525,9 @@ export default function AnalyticsPage() {
             <>
               <div style={{ display: "flex", gap: 10, marginBottom: 14 }}>
                 {[
-                  { label: "Healthy",  value: batches.filter(b => b.avgAttendancePct >= 75).length,                                          color: "#08BD80" },
-                  { label: "Warning",  value: batches.filter(b => b.avgAttendancePct >= 50 && b.avgAttendancePct < 75).length,               color: "#F59E0B" },
-                  { label: "Critical", value: batches.filter(b => b.avgAttendancePct < 50).length,                                           color: "#FB923C" },
+                  { label: "Healthy",  value: batches.filter(b => b.avgAttendancePct >= 75).length,                                          color: "#2F9467" },
+                  { label: "Warning",  value: batches.filter(b => b.avgAttendancePct >= 50 && b.avgAttendancePct < 75).length,               color: "#D9A030" },
+                  { label: "Critical", value: batches.filter(b => b.avgAttendancePct < 50).length,                                           color: "#E07B5C" },
                 ].map((s, i) => (
                   <div key={i} style={{ flex: 1, padding: "10px 12px", background: `${s.color}0a`, border: `1px solid ${s.color}20`, borderRadius: 10, textAlign: "center" }}>
                     <div style={{ fontSize: 22, fontWeight: 700, color: "var(--admin-text)", letterSpacing: "-1px" }}>{s.value}</div>
@@ -543,9 +543,9 @@ export default function AnalyticsPage() {
                   const c = batches.filter(b => b.avgAttendancePct < 50).length;
                   return (
                     <>
-                      <div style={{ width: `${total > 0 ? (h / total) * 100 : 0}%`, height: "100%", background: "#08BD80" }} />
-                      <div style={{ width: `${total > 0 ? (w / total) * 100 : 0}%`, height: "100%", background: "#F59E0B" }} />
-                      <div style={{ width: `${total > 0 ? (c / total) * 100 : 0}%`, height: "100%", background: "#FB923C" }} />
+                      <div style={{ width: `${total > 0 ? (h / total) * 100 : 0}%`, height: "100%", background: "#2F9467" }} />
+                      <div style={{ width: `${total > 0 ? (w / total) * 100 : 0}%`, height: "100%", background: "#D9A030" }} />
+                      <div style={{ width: `${total > 0 ? (c / total) * 100 : 0}%`, height: "100%", background: "#E07B5C" }} />
                     </>
                   );
                 })()}
@@ -559,9 +559,9 @@ export default function AnalyticsPage() {
           <div style={{ fontSize: 11, color: "var(--admin-text-faint)", marginBottom: 16 }}>Today's punch-in patterns</div>
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             {[
-              { label: "On time (before 9 AM)",   value: todayRecords.filter(r => r.type === "PUNCH_IN" && new Date(r.markedAt).getHours() < 9).length,                                                    color: "#08BD80" },
-              { label: "Late (9 AM – 10 AM)",     value: todayRecords.filter(r => r.type === "PUNCH_IN" && new Date(r.markedAt).getHours() >= 9 && new Date(r.markedAt).getHours() < 10).length,          color: "#F59E0B" },
-              { label: "Very late (after 10 AM)", value: todayRecords.filter(r => r.type === "PUNCH_IN" && new Date(r.markedAt).getHours() >= 10).length,                                                   color: "#FB923C" },
+              { label: "On time (before 9 AM)",   value: todayRecords.filter(r => r.type === "PUNCH_IN" && new Date(r.markedAt).getHours() < 9).length,                                                    color: "#2F9467" },
+              { label: "Late (9 AM – 10 AM)",     value: todayRecords.filter(r => r.type === "PUNCH_IN" && new Date(r.markedAt).getHours() >= 9 && new Date(r.markedAt).getHours() < 10).length,          color: "#D9A030" },
+              { label: "Very late (after 10 AM)", value: todayRecords.filter(r => r.type === "PUNCH_IN" && new Date(r.markedAt).getHours() >= 10).length,                                                   color: "#E07B5C" },
             ].map((item, i) => (
               <div key={i} style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
@@ -579,11 +579,11 @@ export default function AnalyticsPage() {
           <div style={{ fontSize: 11, color: "var(--admin-text-faint)", marginBottom: 16 }}>Jump to any section</div>
           <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
             {[
-              { label: "Dashboard",     href: "/admin/dashboard",  color: "#0EA5E9" },
-              { label: "Students",      href: "/admin/students",   color: "#8B5CF6" },
-              { label: "Attendance",    href: "/admin/attendance", color: "#08BD80" },
-              { label: "Test Results",  href: "/admin/results",    color: "#F59E0B" },
-              { label: "Batch Details", href: "/admin/batches",    color: "#0891B2" },
+              { label: "Dashboard",     href: "/admin/dashboard",  color: "#4A8FD6" },
+              { label: "Students",      href: "/admin/students",   color: "#8C74D6" },
+              { label: "Attendance",    href: "/admin/attendance", color: "#2F9467" },
+              { label: "Test Results",  href: "/admin/results",    color: "#D9A030" },
+              { label: "Batch Details", href: "/admin/batches",    color: "#2E8FA5" },
             ].map(a => (
               <button key={a.href} onClick={() => router.push(a.href)}
                 style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 12px", background: `${a.color}08`, border: `1px solid ${a.color}18`, borderRadius: 9, cursor: "pointer", textAlign: "left", transition: "all 0.15s" }}

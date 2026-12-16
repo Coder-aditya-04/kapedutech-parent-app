@@ -53,10 +53,10 @@ function parseImportCSV(text: string): ImportRow[] {
   }).filter(r => r.name && r.parentPhone);
 }
 
-const BATCH_COLORS: Record<number, string> = { 0: "#0064E0", 1: "#6441D2", 2: "#059669", 3: "#D97706", 4: "#DC2626", 5: "#0891B2" };
+const BATCH_COLORS: Record<number, string> = { 0: "#4A73C9", 1: "#7A62C9", 2: "#2F8A57", 3: "#B07A10", 4: "#C0492C", 5: "#2E8FA5" };
 const CENTER_COLORS: Record<string, { bg: string; color: string }> = {
-  "College Road": { bg: "rgba(79,70,229,0.1)", color: "#4F46E5" },
-  "Nashik Road":  { bg: "rgba(5,150,105,0.1)", color: "#059669" },
+  "College Road": { bg: "rgba(79,70,229,0.1)", color: "#5B6FD6" },
+  "Nashik Road":  { bg: "rgba(5,150,105,0.1)", color: "#2F8A57" },
 };
 
 const S = {
@@ -292,7 +292,7 @@ export default function StudentsPage() {
   return (
     <div className="admin-page">
       {toast && (
-        <div style={{ position: "fixed", top: 24, right: 24, background: toast.ok ? "#ECFDF5" : "#FEF2F2", color: toast.ok ? "#059669" : "#DC2626", padding: "12px 20px", borderRadius: 12, fontWeight: 600, fontSize: 14, zIndex: 100, boxShadow: "0 4px 16px rgba(0,0,0,0.12)", display: "flex", alignItems: "center", gap: 8, border: `1px solid ${toast.ok ? "#A7F3D0" : "#FECACA"}` }}>
+        <div style={{ position: "fixed", top: 24, right: 24, background: toast.ok ? "#ECFDF5" : "#FEF2F2", color: toast.ok ? "#2F8A57" : "#C0492C", padding: "12px 20px", borderRadius: 12, fontWeight: 600, fontSize: 14, zIndex: 100, boxShadow: "0 4px 16px rgba(0,0,0,0.12)", display: "flex", alignItems: "center", gap: 8, border: `1px solid ${toast.ok ? "#A7F3D0" : "#FECACA"}` }}>
           {toast.ok ? "✓" : "✕"} {toast.msg}
         </div>
       )}
@@ -305,12 +305,12 @@ export default function StudentsPage() {
         </div>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
           {canAdmin && someSelected && (
-            <button onClick={() => setShowBulkDelete(true)} style={{ display: "flex", alignItems: "center", gap: 6, padding: "9px 18px", border: "1px solid #FCA5A5", borderRadius: 100, background: "#FFF5F5", color: "#DC2626", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
+            <button onClick={() => setShowBulkDelete(true)} style={{ display: "flex", alignItems: "center", gap: 6, padding: "9px 18px", border: "1px solid #FCA5A5", borderRadius: 100, background: "#FFF5F5", color: "#C0492C", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
               Delete Selected ({selected.size})
             </button>
           )}
-          {canEdit && <button onClick={() => setShowImport(true)} style={{ display: "flex", alignItems: "center", gap: 6, padding: "9px 18px", border: "1px solid #059669", borderRadius: 100, background: "#ECFDF5", color: "#059669", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
+          {canEdit && <button onClick={() => setShowImport(true)} style={{ display: "flex", alignItems: "center", gap: 6, padding: "9px 18px", border: "1px solid #2F8A57", borderRadius: 100, background: "#ECFDF5", color: "#2F8A57", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
             Import CSV
           </button>}
@@ -324,7 +324,7 @@ export default function StudentsPage() {
         </div>
       </div>
 
-      <ErpSyncBar onSynced={pollStudents} />
+      {canEdit && <ErpSyncBar onSynced={pollStudents} />}
 
       {/* Center filter + Search */}
       <div style={{ display: "flex", gap: 10, marginBottom: 16, flexWrap: "wrap", alignItems: "center" }}>
@@ -416,10 +416,10 @@ export default function StudentsPage() {
                     </td>
                     <td style={{ ...S.td, paddingRight: 12 }}>
                       {canEdit && <div style={{ display: "flex", gap: 5 }}>
-                        <button onClick={() => openEdit(s)} style={{ width: 28, height: 28, border: "1px solid var(--admin-card-border)", borderRadius: 7, background: "var(--admin-card-bg)", color: "#4F46E5", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                        <button onClick={() => openEdit(s)} style={{ width: 28, height: 28, border: "1px solid var(--admin-card-border)", borderRadius: 7, background: "var(--admin-card-bg)", color: "#5B6FD6", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
                           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                         </button>
-                        {canAdmin && <button onClick={() => setDeleteStudent(s)} style={{ width: 28, height: 28, border: "1px solid #FCA5A5", borderRadius: 7, background: "#FFF5F5", color: "#DC2626", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                        {canAdmin && <button onClick={() => setDeleteStudent(s)} style={{ width: 28, height: 28, border: "1px solid #FCA5A5", borderRadius: 7, background: "#FFF5F5", color: "#C0492C", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
                           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
                         </button>}
                       </div>}
@@ -533,7 +533,7 @@ export default function StudentsPage() {
             <div style={{ display: "flex", gap: 10 }}>
               <button onClick={() => { setShowImport(false); setImportRows([]); }} style={{ flex: 1, padding: "10px", border: "1.5px solid var(--admin-card-border)", borderRadius: 10, background: "var(--admin-card-bg)", color: "var(--admin-text)", fontSize: 14, fontWeight: 600, cursor: "pointer" }}>Cancel</button>
               <button onClick={handleImport} disabled={importing || importRows.length === 0}
-                style={{ flex: 1, padding: "10px", border: "none", borderRadius: 10, background: importing || !importRows.length ? "#9CA3AF" : "#059669", color: "#fff", fontSize: 14, fontWeight: 700, cursor: importing || !importRows.length ? "not-allowed" : "pointer" }}>
+                style={{ flex: 1, padding: "10px", border: "none", borderRadius: 10, background: importing || !importRows.length ? "#9CA3AF" : "#2F8A57", color: "#fff", fontSize: 14, fontWeight: 700, cursor: importing || !importRows.length ? "not-allowed" : "pointer" }}>
                 {importing ? "Importing..." : `Import ${importRows.length} Students`}
               </button>
             </div>
@@ -554,7 +554,7 @@ export default function StudentsPage() {
             </p>
             <div style={{ display: "flex", gap: 10 }}>
               <button onClick={() => setShowBulkDelete(false)} style={{ flex: 1, padding: "10px", border: "1.5px solid var(--admin-card-border)", borderRadius: 10, background: "var(--admin-card-bg)", color: "var(--admin-text)", fontSize: 14, fontWeight: 600, cursor: "pointer" }}>Cancel</button>
-              <button onClick={handleBulkDelete} disabled={bulkDeleting} style={{ flex: 1, padding: "10px", border: "none", borderRadius: 10, background: bulkDeleting ? "#FCA5A5" : "#DC2626", color: "#fff", fontSize: 14, fontWeight: 700, cursor: bulkDeleting ? "not-allowed" : "pointer" }}>
+              <button onClick={handleBulkDelete} disabled={bulkDeleting} style={{ flex: 1, padding: "10px", border: "none", borderRadius: 10, background: bulkDeleting ? "#FCA5A5" : "#C0492C", color: "#fff", fontSize: 14, fontWeight: 700, cursor: bulkDeleting ? "not-allowed" : "pointer" }}>
                 {bulkDeleting ? "Deleting..." : `Delete ${selected.size} Student${selected.size !== 1 ? "s" : ""}`}
               </button>
             </div>
@@ -579,7 +579,7 @@ export default function StudentsPage() {
             )}
             <div style={{ display: "flex", gap: 10 }}>
               <button onClick={() => setDeleteStudent(null)} style={{ flex: 1, padding: "10px", border: "1.5px solid var(--admin-card-border)", borderRadius: 10, background: "var(--admin-card-bg)", color: "var(--admin-text)", fontSize: 14, fontWeight: 600, cursor: "pointer" }}>Cancel</button>
-              <button onClick={handleDelete} disabled={deleting} style={{ flex: 1, padding: "10px", border: "none", borderRadius: 10, background: deleting ? "#FCA5A5" : "#DC2626", color: "#fff", fontSize: 14, fontWeight: 700, cursor: deleting ? "not-allowed" : "pointer" }}>
+              <button onClick={handleDelete} disabled={deleting} style={{ flex: 1, padding: "10px", border: "none", borderRadius: 10, background: deleting ? "#FCA5A5" : "#C0492C", color: "#fff", fontSize: 14, fontWeight: 700, cursor: deleting ? "not-allowed" : "pointer" }}>
                 {deleting ? "Deleting..." : "Delete"}
               </button>
             </div>

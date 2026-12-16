@@ -18,7 +18,7 @@ const btn = (primary = false, danger = false): React.CSSProperties => ({
   padding: "7px 14px", borderRadius: 100, fontSize: 12, fontWeight: 600, cursor: "pointer",
   border: primary ? "none" : `1px solid ${danger ? "#FCA5A5" : "var(--admin-card-border)"}`,
   background: primary ? "var(--admin-accent)" : danger ? "#FFF5F5" : "var(--admin-input-bg)",
-  color: primary ? "#fff" : danger ? "#DC2626" : "var(--admin-text)",
+  color: primary ? "#fff" : danger ? "#C0492C" : "var(--admin-text)",
 });
 
 function when(iso: string | null) {
@@ -124,7 +124,7 @@ export default function UsersPage() {
                   </select>
                 </td>
                 <td style={{ ...td, color: "var(--admin-text-muted)" }}>{when(u.lastLoginAt)}</td>
-                <td style={{ ...td, color: u.active ? "#059669" : "#DC2626", fontWeight: 600 }}>{u.active ? "Active" : "Disabled"}</td>
+                <td style={{ ...td, color: u.active ? "#2F8A57" : "#C0492C", fontWeight: 600 }}>{u.active ? "Active" : "Disabled"}</td>
                 <td style={{ ...td, textAlign: "right", whiteSpace: "nowrap" }}>
                   <button style={btn()} onClick={() => { setResetFor(u); setNewPw(""); }}>Reset password</button>{" "}
                   {u.id !== me?.id && (
@@ -158,7 +158,7 @@ export default function UsersPage() {
       )}
 
       {toast && (
-        <div style={{ position: "fixed", bottom: 24, left: "50%", transform: "translateX(-50%)", padding: "10px 18px", borderRadius: 100, background: toast.ok ? "#059669" : "#DC2626", color: "#fff", fontSize: 13, fontWeight: 600, zIndex: 60 }}>{toast.msg}</div>
+        <div style={{ position: "fixed", bottom: 24, left: "50%", transform: "translateX(-50%)", padding: "10px 18px", borderRadius: 100, background: toast.ok ? "#2F8A57" : "#C0492C", color: "#fff", fontSize: 13, fontWeight: 600, zIndex: 60 }}>{toast.msg}</div>
       )}
     </div>
   );

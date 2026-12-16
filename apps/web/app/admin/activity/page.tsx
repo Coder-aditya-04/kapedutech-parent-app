@@ -41,8 +41,8 @@ const ACTION_LABEL: Record<string, string> = {
 };
 
 function tone(action: string): string {
-  if (action === "login_failed" || action === "login_blocked" || action.endsWith("delete")) return "#DC2626";
-  if (action === "login" || action === "logout") return "#0064E0";
+  if (action === "login_failed" || action === "login_blocked" || action.endsWith("delete")) return "#C0492C";
+  if (action === "login" || action === "logout") return "#4A73C9";
   return "var(--admin-text)";
 }
 
@@ -138,7 +138,7 @@ export default function ActivityPage() {
         </div>
         <div style={{ padding: "12px 16px", borderRadius: 12, background: "var(--admin-card-bg)", border: "1px solid var(--admin-card-border)", minWidth: 150 }}>
           <div style={{ fontSize: 11, color: "var(--admin-text-faint)", fontWeight: 600 }}>Wrong passwords today</div>
-          <div style={{ fontSize: 22, fontWeight: 700, color: failedToday ? "#DC2626" : "var(--admin-text)" }}>{failedToday}</div>
+          <div style={{ fontSize: 22, fontWeight: 700, color: failedToday ? "#C0492C" : "var(--admin-text)" }}>{failedToday}</div>
         </div>
       </div>
 
