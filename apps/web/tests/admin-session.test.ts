@@ -127,4 +127,17 @@ describe("admin login route", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ role: "owner" });
   });
+
+  it("ignores spaces and quotes around ADMIN_OWNER_PASSWORD and the typed password", async () => {
+    process.env["ADMIN_OWNER_PASSWORD"] = ' "owner-pass"\n';
+    const res = await login(loginReq({ username: "Owner", password: "owner-pass " }));
+    expect(res.status).toBe(200);
+  });
+
+  it("says clearly when ADMIN_OWNER_PASSWORD is missing", async () => {
+    delete process.env["ADMIN_OWNER_PASSWORD"];
+    const res = await login(loginReq({ username: "owner", password: "anything" }));
+    expect(res.status).toBe(503);
+    expect((await res.json()).message).toContain("ADMIN_OWNER_PASSWORD");
+  });
 });

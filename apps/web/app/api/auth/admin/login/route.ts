@@ -44,7 +44,13 @@ export async function POST(request: NextRequest) {
 
   if (username === ENV_OWNER_ID) {
     const ownerPw = envOwnerPassword();
-    if (ownerPw && sameString(password, ownerPw)) {
+    if (!ownerPw) {
+      return NextResponse.json(
+        { message: "Owner login is not set up on the server: ADMIN_OWNER_PASSWORD is missing for this deployment." },
+        { status: 503 }
+      );
+    }
+    if (sameString(password.trim(), ownerPw)) {
       who = { id: ENV_OWNER_ID, name: "Owner", role: "owner" };
       session = createAdminSession(ENV_OWNER_ID, 0);
     }
