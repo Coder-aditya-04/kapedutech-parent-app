@@ -187,7 +187,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       {/* Sidebar */}
       <aside className={`admin-sidebar kap-rail${sidebarOpen ? " open" : ""}`}>
         <div className="kap-brand">
-          <Image src="/kap_logo_transparent.png" alt="KAP Edutech" width={120} height={55} className="kap-logo" priority />
+          <Image src="/kap_logo_blue.png" alt="KAP Edutech" width={120} height={40} className="kap-logo kap-logo-light" priority />
+          <Image src="/kap_logo_blue_dark.png" alt="" aria-hidden="true" width={120} height={40} className="kap-logo kap-logo-dark" priority />
           <span className="kap-brand-sub">Admin</span>
         </div>
 

@@ -49,7 +49,8 @@ export default function AdminLoginPage() {
       <span className="kap-orb o4" aria-hidden="true" />
 
       <div className="kap-login-card kap-rise">
-        <Image src="/kap_logo_transparent.png" alt="KAP Edutech" width={132} height={61} className="kap-logo" style={{ width: 132 }} priority />
+        <Image src="/kap_logo_blue.png" alt="KAP Edutech" width={140} height={46} className="kap-logo kap-logo-light" style={{ width: 140 }} priority />
+          <Image src="/kap_logo_blue_dark.png" alt="" aria-hidden="true" width={140} height={46} className="kap-logo kap-logo-dark" style={{ width: 140 }} priority />
         <h1 className="kap-login-h">Welcome back 👋</h1>
         <p className="kap-login-sub">Sign in to the admin portal</p>
 

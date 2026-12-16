@@ -1,0 +1,40 @@
+/* Batch cards. Uses .rs-skel / .rs-row-go / .tone-* from results.css. */
+@import "../results/results.css";
+
+.bt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.bt-skel { height: 236px; }
+.bt-card { padding: 18px; display: flex; flex-direction: column; gap: 14px; transition: transform .35s var(--kap-ease), box-shadow .35s var(--kap-ease); }
+.bt-card:hover { transform: translateY(-3px); box-shadow: inset 0 0 0 1px var(--kap-edge), 0 0 0 1px var(--kap-hair), var(--kap-sh-up, 0 24px 48px -20px rgba(38, 60, 86, .3)); }
+.bt-top { display: flex; align-items: center; gap: 12px; }
+.bt-mono {
+  width: 44px; height: 44px; border-radius: 15px; flex-shrink: 0; display: grid; place-items: center; font-size: 14px; font-weight: 800; letter-spacing: .02em;
+  background: rgba(var(--g), .2); color: color-mix(in srgb, rgb(var(--g)) 55%, #1D2A22);
+}
+.dark .bt-mono { color: rgb(var(--g)); background: rgba(var(--g), .13); }
+.bt-name { margin: 0; font-size: 15.5px; font-weight: 800; letter-spacing: -.015em; color: var(--admin-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bt-centre { display: inline-flex; align-items: center; gap: 4px; margin-top: 3px; font-size: 12.5px; color: var(--admin-text-muted); }
+.bt-body { display: flex; align-items: center; gap: 18px; border: 0; background: transparent; padding: 4px 2px; font: inherit; color: inherit; text-align: left; cursor: pointer; border-radius: 16px; }
+.bt-body:focus-visible { outline: 2px solid var(--kap-ok); outline-offset: 2px; }
+.bt-pct { font-size: 19px; font-weight: 800; color: var(--admin-text); letter-spacing: -.03em; line-height: 1; }
+.bt-pct-l { font-size: 10.5px; font-weight: 700; color: var(--admin-text-faint); margin-top: 3px; }
+.bt-facts { display: flex; flex-direction: column; gap: 10px; }
+.bt-facts b { display: block; font-size: 24px; font-weight: 800; color: var(--admin-text); letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.bt-facts span { font-size: 12px; color: var(--admin-text-muted); }
+.bt-foot { display: flex; align-items: center; justify-content: space-between; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--kap-hair); }
+.bt-open { border: 0; cursor: pointer; font: inherit; font-size: 12.5px; font-weight: 700; }
+.bt-card:hover .bt-open { background: var(--kap-ink); color: var(--admin-bg); }
+
+/* Batch detail roster */
+.bd-card { padding: 10px 12px; }
+.bd-row { cursor: pointer; }
+.bd-row:hover { background: rgba(var(--g-sage), .07); }
+.bd-row:focus-visible { outline: 2px solid var(--kap-ok); outline-offset: -2px; }
+.bd-who { display: flex; align-items: center; gap: 12px; }
+.bd-av { width: 38px; height: 38px; border-radius: 13px; font-size: 12.5px; }
+.bd-att { display: flex; align-items: center; gap: 10px; min-width: 170px; }
+.bd-track { flex: 1; height: 7px; max-width: 120px; }
+.bd-att b { font-size: 13.5px; font-variant-numeric: tabular-nums; min-width: 38px; }
+.bd-test { display: flex; align-items: center; gap: 10px; }
+.bd-test-name { font-weight: 600; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.bd-go { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 999px; color: var(--admin-text-faint); transition: background-color .2s ease, color .2s ease; }
+.bd-row:hover .bd-go { background: var(--kap-ink); color: var(--admin-bg); }
