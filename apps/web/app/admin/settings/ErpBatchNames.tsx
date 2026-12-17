@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import { Icon, SegPill } from "../ui";
+import "../pages.css";
 
 // Settings > ERP batch names: link an ERP batch to a KAP Connect batch.
 type Row = { id: string; name: string; center: string; erpNames: string[]; students: number };
@@ -8,18 +10,6 @@ type Data = { batches: Row[]; waiting: Waiting[] };
 const HOLD_BATCH = "New from ERP";
 
 const CENTERS = ["College Road", "Nashik Road"];
-
-const card: React.CSSProperties = {
-  background: "var(--admin-card-bg)",
-  border: "1px solid var(--admin-card-border)",
-  borderRadius: 16,
-  padding: 24,
-};
-const input: React.CSSProperties = {
-  padding: "9px 12px", borderRadius: 10, fontSize: 13,
-  border: "1px solid var(--admin-card-border)", background: "var(--admin-input-bg)", color: "var(--admin-text)",
-  minWidth: 0, flex: 1,
-};
 
 export default function ErpBatchNames() {
   const [rows, setRows] = useState<Row[]>([]);
@@ -72,61 +62,47 @@ export default function ErpBatchNames() {
   }
 
   return (
-    <div style={card}>
-      <div style={{ fontSize: 15, fontWeight: 700, color: "var(--admin-text)" }}>ERP batch names</div>
-      <p style={{ margin: "4px 0 16px", fontSize: 12, color: "var(--admin-text-faint)", lineHeight: 1.5 }}>
-        The ERP sync never makes batches: it uses your KAP Connect batches through these links. A new student whose ERP
-        batch is not linked waits in &quot;New from ERP&quot;. From the 2026-27 session (roll numbers 11027…, 11127…) a batch
-        change in the ERP also moves the student here. Earlier students keep their batch.
-        Link the ERP batch to your KAP Connect batch: waiting students move in, any old ERP batch is emptied and removed,
-        and later students from the ERP go straight into your batch.
-      </p>
-
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
-        {CENTERS.map(c => (
-          <button key={c} onClick={() => { setCenter(c); setErpName(""); setTargetId(""); setNote(""); }}
-            style={{ padding: "6px 14px", borderRadius: 999, fontSize: 12, fontWeight: 600, cursor: "pointer",
-              border: "1px solid var(--admin-card-border)",
-              background: c === center ? "#5B6FD6" : "transparent", color: c === center ? "#fff" : "var(--admin-text-muted)" }}>
-            {c}
-          </button>
-        ))}
+    <section className="kap-card pg-card kap-rise">
+      <div className="pg-card-head">
+        <div>
+          <h2 className="kap-h">ERP batch names</h2>
+          <p className="kap-sub" style={{ maxWidth: 760, lineHeight: 1.55 }}>
+            Link an ERP batch to your KAP Connect batch. Students waiting in &quot;New from ERP&quot; move in, the old ERP batch is removed,
+            and later ERP students go straight into your batch. The ERP sync never makes batches itself.
+          </p>
+        </div>
+        <SegPill label="Centre" value={center} onChange={c => { setCenter(c); setErpName(""); setTargetId(""); setNote(""); }} options={CENTERS.map(c => ({ value: c, label: c }))} />
       </div>
 
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-        <input list="erp-batch-names" placeholder="ERP batch (e.g. NEET_Conquer)" value={erpName}
-          onChange={e => setErpName(e.target.value)} style={input} />
+      <div className="eb-form">
+        <input className="kit-input" list="erp-batch-names" placeholder="ERP batch (e.g. NEET_Conquer)" value={erpName} onChange={e => setErpName(e.target.value)} aria-label="ERP batch name" />
         <datalist id="erp-batch-names">
           {waitingHere.map(w => <option key={`w|${w.erpName}`} value={w.erpName}>{`From the ERP: ${w.students} new student(s) waiting`}</option>)}
           {here.filter(b => b.name !== HOLD_BATCH).map(b => <option key={b.id} value={b.name}>{`${b.students} student(s)`}</option>)}
         </datalist>
-        <span style={{ color: "var(--admin-text-faint)", fontSize: 13 }}>→</span>
-        <select value={targetId} onChange={e => setTargetId(e.target.value)} style={input}>
+        <span className="eb-arrow"><Icon name="arrow" size={15} /></span>
+        <select className="kit-input" value={targetId} onChange={e => setTargetId(e.target.value)} aria-label="KAP Connect batch">
           <option value="">KAP Connect batch…</option>
           {here.filter(b => b.name !== HOLD_BATCH && b.name.toLowerCase() !== erpName.trim().toLowerCase()).map(b =>
             <option key={b.id} value={b.id}>{`${b.name} (${b.students})`}</option>)}
         </select>
-        <button disabled={busy || !erpName.trim() || !targetId} onClick={() => void link()}
-          style={{ padding: "9px 16px", borderRadius: 10, border: "none", fontSize: 13, fontWeight: 600,
-            background: "#2F9467", color: "#fff", cursor: "pointer", opacity: busy || !erpName.trim() || !targetId ? 0.5 : 1 }}>
-          {busy ? "Saving…" : "Link and move"}
-        </button>
+        <button type="button" className="kap-btn kap-btn-ink" disabled={busy || !erpName.trim() || !targetId} onClick={() => void link()}
+          style={{ opacity: busy || !erpName.trim() || !targetId ? .5 : 1 }}>{busy ? "Saving…" : "Link and move"}</button>
       </div>
-      {note && <div style={{ marginTop: 10, fontSize: 12, color: "var(--admin-text-muted)" }}>{note}</div>}
+      {note && <p className="kap-sub" style={{ marginTop: 10 }}>{note}</p>}
 
-      <div style={{ marginTop: 16, display: "flex", flexDirection: "column", gap: 6 }}>
-        {links.length === 0 && <div style={{ fontSize: 12, color: "var(--admin-text-faint)" }}>No links at {center} yet.</div>}
+      <div className="eb-links">
+        {links.length === 0 && <p className="kap-sub" style={{ margin: 0 }}>No links at {center} yet.</p>}
         {links.map(l => (
-          <div key={`${l.batch.id}|${l.erpName}`} style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13,
-            padding: "8px 12px", borderRadius: 10, background: "var(--admin-input-bg)" }}>
-            <span style={{ color: "var(--admin-text-muted)" }}>{l.erpName}</span>
-            <span style={{ color: "var(--admin-text-faint)" }}>→</span>
-            <span style={{ fontWeight: 600, color: "var(--admin-text)", flex: 1 }}>{l.batch.name}</span>
-            <button onClick={() => void unlink(l.batch.id, l.erpName)}
-              style={{ border: "none", background: "transparent", color: "#D9654A", fontSize: 12, cursor: "pointer" }}>Remove link</button>
+          <div key={`${l.batch.id}|${l.erpName}`} className="eb-link">
+            <span className="pg-badge">{l.erpName}</span>
+            <Icon name="arrow" size={14} style={{ color: "var(--admin-text-faint)" }} />
+            <b>{l.batch.name}</b>
+            <span style={{ flex: 1 }} />
+            <button type="button" className="kap-btn kap-btn-line pg-small" onClick={() => void unlink(l.batch.id, l.erpName)}>Remove link</button>
           </div>
         ))}
       </div>
-    </div>
+    </section>
   );
 }
