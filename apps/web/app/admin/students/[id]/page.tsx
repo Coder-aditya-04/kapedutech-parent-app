@@ -7,7 +7,11 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import QRCode from "qrcode";
 import { Icon, CountUp, SegPill, TickDial } from "../../ui";
+import { Sheet, Toast } from "../../kit";
+import { StudentForm, type FormState } from "../StudentForm";
+import { drawIdCard, idCardFileName } from "@/lib/id-card";
 import "./profile.css";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -32,6 +36,7 @@ type StudentProfile = {
   enrollmentNo: string;
   batch: string;
   center: string;
+  qrCode?: string | null;
   parent: { name: string; phone: string; email: string | null } | null;
   details?: {
     course: string | null; dob: string | null; gender: string | null;
@@ -497,6 +502,51 @@ export default function StudentProfilePage() {
   const [loading, setLoading] = useState(true);
   const [fees, setFees] = useState<FeesState>({ status: "loading" });
   const [photoOk, setPhotoOk] = useState(true);
+  const [editForm, setEditForm] = useState<FormState | null>(null);
+  const [editBatches, setEditBatches] = useState<{ id: string; name: string; center?: string }[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null);
+  const [reload, setReload] = useState(0);
+
+  function showToast(msg: string, ok: boolean) { setToast({ msg, ok }); setTimeout(() => setToast(null), 3500); }
+
+  function openEdit() {
+    if (!profile) return;
+    setEditForm({
+      name: profile.name, enrollmentNo: profile.enrollmentNo, batch: profile.batch, center: profile.center || "College Road",
+      parentName: profile.parent?.name ?? "", parentPhone: profile.parent?.phone ?? "", parentEmail: profile.parent?.email ?? "",
+    });
+    fetch("/api/admin/batches").then(r => r.ok ? r.json() : []).then(setEditBatches).catch(() => {});
+  }
+
+  async function saveEdit(e: React.SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!editForm) return;
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/admin/students/${studentId}`, {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...editForm, parentEmail: editForm.parentEmail || undefined }),
+      });
+      if (res.ok) { setEditForm(null); showToast("Details saved", true); setReload(n => n + 1); }
+      else showToast((await res.json()).message ?? "Could not save", false);
+    } catch { showToast("No internet connection", false); }
+    setSaving(false);
+  }
+
+  async function downloadQr() {
+    if (!profile) return;
+    const url = await QRCode.toDataURL(profile.qrCode || `${profile.id}:${profile.enrollmentNo}`, { width: 520, margin: 2, color: { dark: "#13304F", light: "#ffffff" } });
+    const a = document.createElement("a"); a.href = url; a.download = `QR_${profile.enrollmentNo}_${profile.name.replace(/\s+/g, "_")}.png`; a.click();
+  }
+
+  async function downloadCard() {
+    if (!profile) return;
+    const card = { id: profile.id, name: profile.name, enrollmentNo: profile.enrollmentNo, batch: profile.batch, center: profile.center,
+      qrCode: profile.qrCode || `${profile.id}:${profile.enrollmentNo}`, course: profile.details?.course, dob: profile.details?.dob,
+      fatherName: profile.details?.fatherName, parent: profile.parent };
+    const a = document.createElement("a"); a.href = await drawIdCard(card, `/api/admin/students/${profile.id}/photo`); a.download = idCardFileName(card); a.click();
+  }
 
   useEffect(() => {
     fetch(`/api/admin/students/${studentId}/profile`)
@@ -508,7 +558,7 @@ export default function StudentProfilePage() {
       .then((d: { available?: boolean; accounts?: FeeAccount[] } | null) =>
         setFees(d?.available ? { status: "ok", accounts: d.accounts ?? [] } : { status: "off" }))
       .catch(() => setFees({ status: "off" }));
-  }, [studentId]);
+  }, [studentId, reload]);
 
   // Subject averages as a share of the maximum (marks when no maximum is known).
   const subjectAvgs = useMemo(() => {
@@ -576,8 +626,25 @@ export default function StudentProfilePage() {
             <Link href="/admin/students">Students</Link><Icon name="chevron" size={13} /><span>{profile.name}</span>
           </nav>
         </div>
-        <button className="kap-btn kap-btn-line" onClick={() => window.print()}><Icon name="printer" size={15} />Print report</button>
+        <div className="sp-top-acts">
+          <button type="button" className="kap-btn kap-btn-line" onClick={openEdit}><Icon name="edit" size={15} />Edit details</button>
+          <button type="button" className="kap-btn kap-btn-line" onClick={downloadQr}><Icon name="qr" size={15} />QR</button>
+          <button type="button" className="kap-btn kap-btn-line" onClick={downloadCard}><Icon name="user" size={15} />ID card</button>
+          <button type="button" className="kap-btn kap-btn-ink" onClick={() => window.print()}><Icon name="printer" size={15} />Print report</button>
+        </div>
       </div>
+      <Toast toast={toast} />
+      {editForm && (
+        <Sheet title={`Edit ${profile.name}`} sub={profile.details?.fromErp ? "This student comes from the ERP. Change the name and roll number in the ERP too." : undefined} onClose={() => setEditForm(null)} width={600}>
+          <form onSubmit={saveEdit}>
+            <StudentForm values={editForm} onChange={(k, v) => setEditForm(p => p && ({ ...p, [k]: v }))} batches={editBatches.filter(b => !b.center || b.center === editForm.center)} />
+            <div className="st-form-foot">
+              <button type="button" className="kap-btn kap-btn-line" onClick={() => setEditForm(null)}>Cancel</button>
+              <button type="submit" className="kap-btn kap-btn-ink" disabled={saving}>{saving ? "Saving…" : "Save changes"}</button>
+            </div>
+          </form>
+        </Sheet>
+      )}
 
       {/* Hero: who, and the latest test */}
       <section className="kap-hero sp-hero kap-rise">

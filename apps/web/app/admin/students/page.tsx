@@ -5,6 +5,11 @@ import { usePolling } from "@/lib/usePolling";
 import { useAdminYear } from "@/lib/useAdminYear";
 import { sessionOfRoll } from "@/lib/academic-year";
 import ErpSyncBar from "../ErpSyncBar";
+import { Icon, CountUp, SegPill } from "../ui";
+import { PageHead, Tile, Toast, Sheet, Search, type Tone } from "../kit";
+import "../batches/batches.css";
+import "./students.css";
+import { StudentForm } from "./StudentForm";
 
 type Student = { id: string; name: string; enrollmentNo: string; batch: string; center: string; erpAdmissionId?: string | null; parent: { phone: string; name: string; email?: string | null } };
 type Batch = { id: string; name: string };
@@ -51,57 +56,10 @@ function parseImportCSV(text: string): ImportRow[] {
   }).filter(r => r.name && r.parentPhone);
 }
 
-const BATCH_COLORS: Record<number, string> = { 0: "#4A73C9", 1: "#7A62C9", 2: "#2F8A57", 3: "#B07A10", 4: "#C0492C", 5: "#2E8FA5" };
-const CENTER_COLORS: Record<string, { bg: string; color: string }> = {
-  "College Road": { bg: "rgba(79,70,229,0.1)", color: "#5B6FD6" },
-  "Nashik Road":  { bg: "rgba(5,150,105,0.1)", color: "#2F8A57" },
-};
-
-const S = {
-  card: { background: "var(--admin-card-bg)", border: "1px solid var(--admin-card-border)", borderRadius: 16, overflow: "hidden", boxShadow: "0 1px 6px rgba(0,0,0,0.05)" },
-  th: { padding: "9px 10px", textAlign: "left" as const, color: "var(--admin-text-faint)", fontWeight: 600, fontSize: 10, textTransform: "uppercase" as const, letterSpacing: 0.7, background: "var(--admin-input-bg)", whiteSpace: "nowrap" as const },
-  td: { padding: "9px 10px", whiteSpace: "nowrap" as const, fontSize: 13 },
-  inp: { width: "100%", padding: "10px 12px", border: "1.5px solid var(--admin-input-border)", borderRadius: 10, fontSize: 14, boxSizing: "border-box" as const, outline: "none", color: "var(--admin-text)", background: "var(--admin-input-bg)", fontFamily: "inherit" },
-  modal: { background: "var(--admin-card-bg)", borderRadius: 20, padding: 32, width: "100%", maxWidth: 480, boxShadow: "0 20px 60px rgba(0,0,0,0.25)", margin: 16 },
-  overlay: { position: "fixed" as const, inset: 0, background: "rgba(0,0,0,0.55)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 50, backdropFilter: "blur(3px)" },
-  label: { display: "block", fontSize: 13, fontWeight: 600, color: "var(--admin-text-muted)", marginBottom: 5 },
-  text: { color: "var(--admin-text)" },
-  muted: { color: "var(--admin-text-muted)" },
-  faint: { color: "var(--admin-text-faint)" },
-  row: { borderTop: "1px solid var(--admin-card-border)" },
-  optionalBadge: { fontSize: 10, fontWeight: 600, color: "var(--admin-text-faint)", background: "var(--admin-input-bg)", border: "1px solid var(--admin-card-border)", borderRadius: 6, padding: "1px 6px", marginLeft: 6, verticalAlign: "middle" as const },
-  chip: (active: boolean): React.CSSProperties => ({
-    padding: "6px 14px", borderRadius: 100, border: "1px solid",
-    borderColor: active ? "var(--admin-accent)" : "var(--admin-card-border)",
-    background: active ? "var(--admin-accent)" : "var(--admin-input-bg)",
-    color: active ? "#fff" : "var(--admin-text-muted)",
-    fontSize: 12, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" as const,
-  }),
-} as const;
-
-function FormFields({ values, onChange }: { values: Record<string, string>; onChange: (k: string, v: string) => void }) {
-  const fields = [
-    { label: "Student Name", key: "name", type: "text", placeholder: "Full name", required: true },
-    { label: "Enrollment No", key: "enrollmentNo", type: "text", placeholder: "e.g. JEE2026-001", required: true },
-    { label: "Parent Name", key: "parentName", type: "text", placeholder: "Parent full name", required: true },
-    { label: "Parent Phone (for SMS login)", key: "parentPhone", type: "tel", placeholder: "10 digit mobile", required: true },
-    { label: "Parent Email (for email login)", key: "parentEmail", type: "email", placeholder: "parent@email.com", required: false },
-  ];
-  return (
-    <>
-      {fields.map(f => (
-        <div key={f.key}>
-          <label style={S.label}>
-            {f.label}
-            {!f.required && <span style={S.optionalBadge}>optional</span>}
-          </label>
-          <input type={f.type} placeholder={f.placeholder} required={f.required} value={values[f.key] ?? ""}
-            onChange={e => onChange(f.key, e.target.value)} style={S.inp} />
-        </div>
-      ))}
-    </>
-  );
-}
+const TONES: Tone[] = ["sage", "blue", "lilac", "butter", "teal", "coral"];
+function toneFor(name: string) { return TONES[((name.charCodeAt(0) || 0) + (name.charCodeAt(name.length - 1) || 0)) % TONES.length]; }
+function initials(n: string) { return n.trim().split(/\s+/).slice(0, 2).map(w => w[0] ?? "").join("").toUpperCase(); }
+const PAGE = 120;
 
 export default function StudentsPage() {
   const [students, setStudents] = useState<Student[]>([]);
@@ -126,7 +84,7 @@ export default function StudentsPage() {
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [filterBatch, setFilterBatch] = useState("All");
   const [year] = useAdminYear();
-  const [showBatchFilter, setShowBatchFilter] = useState(false);
+  const [limit, setLimit] = useState(PAGE);
 
   const load = useCallback(async (q?: string) => {
     try {
@@ -144,6 +102,7 @@ export default function StudentsPage() {
       setForm(f => ({ ...f, batch: f.batch || b[0]?.name || "" }));
       setSelected(new Set());
       setFilterBatch("All");
+      setLimit(PAGE);
     } catch {}
     setLoading(false);
   }, [center]);
@@ -151,13 +110,6 @@ export default function StudentsPage() {
   useEffect(() => { load(); }, [load]);
   useEffect(() => { const t = setTimeout(() => load(search || undefined), 300); return () => clearTimeout(t); }, [search, load]);
 
-  // Close batch filter dropdown when clicking outside
-  useEffect(() => {
-    if (!showBatchFilter) return;
-    const close = () => setShowBatchFilter(false);
-    document.addEventListener("click", close);
-    return () => document.removeEventListener("click", close);
-  }, [showBatchFilter]);
 
   const pollStudents = useCallback(() => { load(search || undefined); }, [load, search]);
   usePolling(pollStudents, 30000);
@@ -173,12 +125,12 @@ export default function StudentsPage() {
         body: JSON.stringify({ ...form, parentEmail: form.parentEmail || undefined }),
       });
       if (res.ok) {
-        showToast("Student added!", true);
+        showToast("Student added", true);
         setShowModal(false);
         setForm({ name: "", enrollmentNo: "", batch: batches[0]?.name || "", center: "College Road", parentName: "", parentPhone: "", parentEmail: "" });
         load();
       } else { showToast((await res.json()).message ?? "Failed", false); }
-    } catch { showToast("Network error", false); }
+    } catch { showToast("No internet connection", false); }
     setSubmitting(false);
   }
 
@@ -198,7 +150,7 @@ export default function StudentsPage() {
       });
       if (res.ok) { showToast("Student updated", true); setEditStudent(null); load(); }
       else { showToast((await res.json()).message ?? "Failed", false); }
-    } catch { showToast("Network error", false); }
+    } catch { showToast("No internet connection", false); }
     setEditing(false);
   }
 
@@ -207,9 +159,9 @@ export default function StudentsPage() {
     setDeleting(true);
     try {
       const res = await fetch(`/api/admin/students/${deleteStudent.id}`, { method: "DELETE" });
-      if (res.ok) { showToast("Student deleted", false); setDeleteStudent(null); load(); }
+      if (res.ok) { showToast("Student deleted", true); setDeleteStudent(null); load(); }
       else { showToast((await res.json()).message ?? "Failed", false); }
-    } catch { showToast("Network error", false); }
+    } catch { showToast("No internet connection", false); }
     setDeleting(false);
   }
 
@@ -222,9 +174,9 @@ export default function StudentsPage() {
         body: JSON.stringify({ ids: Array.from(selected) }),
       });
       const d = await res.json();
-      if (res.ok) { showToast(`Deleted ${d.count} student${d.count !== 1 ? "s" : ""}`, false); setShowBulkDelete(false); load(); }
+      if (res.ok) { showToast(`Deleted ${d.count} student${d.count !== 1 ? "s" : ""}`, true); setShowBulkDelete(false); load(); }
       else { showToast(d.message ?? "Failed", false); }
-    } catch { showToast("Network error", false); }
+    } catch { showToast("No internet connection", false); }
     setBulkDeleting(false);
   }
 
@@ -272,150 +224,90 @@ export default function StudentsPage() {
         showToast(`Imported ${d.created} students. Skipped ${d.skipped}.`, true);
         setShowImport(false); setImportRows([]); load();
       } else showToast(d.message ?? "Import failed", false);
-    } catch { showToast("Network error", false); }
+    } catch { showToast("No internet connection", false); }
     setImporting(false);
   }
 
-  const batchColor = (name: string) => {
-    const i = batches.findIndex(b => b.name === name);
-    return BATCH_COLORS[i % 6] ?? "#6B7280";
-  };
-
-  const centerStyle = (c: string) => CENTER_COLORS[c] ?? { bg: "rgba(107,114,128,0.1)", color: "#6B7280" };
+  const closeAdd = () => setShowModal(false);
+  const closeEdit = () => setEditStudent(null);
+  const closeImport = () => { setShowImport(false); setImportRows([]); };
+  const fromErp = students.filter(s => s.erpAdmissionId).length;
+  const noEmail = inYear.filter(s => !s.parent?.email).length;
+  const shown = displayStudents.slice(0, limit);
 
   return (
     <div className="admin-page">
-      {toast && (
-        <div style={{ position: "fixed", top: 24, right: 24, background: toast.ok ? "#ECFDF5" : "#FEF2F2", color: toast.ok ? "#2F8A57" : "#C0492C", padding: "12px 20px", borderRadius: 12, fontWeight: 600, fontSize: 14, zIndex: 100, boxShadow: "0 4px 16px rgba(0,0,0,0.12)", display: "flex", alignItems: "center", gap: 8, border: `1px solid ${toast.ok ? "#A7F3D0" : "#FECACA"}` }}>
-          {toast.ok ? "✓" : "✕"} {toast.msg}
-        </div>
-      )}
+      <Toast toast={toast} />
 
-      {/* Header */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", marginBottom: 20, flexWrap: "wrap", gap: 12 }}>
-        <div>
-          <h1 style={{ fontSize: 28, fontWeight: 700, color: "var(--admin-text)", margin: 0 }}>Students</h1>
-          <p style={{ color: "var(--admin-text-muted)", marginTop: 4, fontSize: 14, margin: "4px 0 0" }}>{loading ? "Loading..." : `${displayStudents.length} of ${students.length} student${students.length !== 1 ? "s" : ""}${center !== "All" ? ` · ${center}` : ""}${filterBatch !== "All" ? ` · ${filterBatch}` : ""}${year ? ` · Academic year ${year}` : ""}`}</p>
-        </div>
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-          {someSelected && (
-            <button onClick={() => setShowBulkDelete(true)} style={{ display: "flex", alignItems: "center", gap: 6, padding: "9px 18px", border: "1px solid #FCA5A5", borderRadius: 100, background: "#FFF5F5", color: "#C0492C", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
-              Delete Selected ({selected.size})
-            </button>
-          )}
-          <button onClick={() => setShowImport(true)} style={{ display: "flex", alignItems: "center", gap: 6, padding: "9px 18px", border: "1px solid #2F8A57", borderRadius: 100, background: "#ECFDF5", color: "#2F8A57", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-            Import CSV
-          </button>
-          <Link href="/admin/students/duplicates" style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--admin-card-bg)", color: "var(--admin-text)", border: "1.5px solid var(--admin-card-border)", borderRadius: 100, padding: "9px 18px", fontSize: 14, fontWeight: 500, textDecoration: "none" }}>
-            Duplicates
-          </Link>
-          <button onClick={() => setShowModal(true)} style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--admin-accent)", color: "#fff", border: "none", borderRadius: 100, padding: "9px 18px", fontSize: 14, fontWeight: 500, cursor: "pointer" }}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            Add Student
-          </button>
-        </div>
-      </div>
+      <PageHead crumb="Students" title="Students"
+        sub={loading ? "Loading…" : `${displayStudents.length} of ${students.length} students${center !== "All" ? ` · ${center}` : ""}${filterBatch !== "All" ? ` · ${filterBatch}` : ""}${year ? ` · Session ${year}` : ""}`}
+        actions={<>
+          <Link href="/admin/students/duplicates" className="kap-btn kap-btn-line"><Icon name="users" size={14} /> Duplicates</Link>
+          <button type="button" className="kap-btn kap-btn-line" onClick={() => setShowImport(true)}><Icon name="upload" size={14} /> Import CSV</button>
+          <button type="button" className="kap-btn kap-btn-ink" onClick={() => setShowModal(true)}><Icon name="user" size={14} /> Add student</button>
+        </>} />
 
       <ErpSyncBar onSynced={pollStudents} />
 
-      {/* Center filter + Search */}
-      <div style={{ display: "flex", gap: 10, marginBottom: 16, flexWrap: "wrap", alignItems: "center" }}>
-        <div style={{ display: "flex", gap: 6 }}>
-          {CENTERS.map(c => (
-            <button key={c} onClick={() => setCenter(c)} style={S.chip(center === c)}>{c}</button>
-          ))}
-        </div>
-        <div style={{ position: "relative", flex: 1, minWidth: 220 }}>
-          <svg style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)" }} width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--admin-text-faint)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <input placeholder="Search by name or enrollment no..." value={search} onChange={e => setSearch(e.target.value)}
-            style={{ ...S.inp, paddingLeft: 38, borderRadius: 100 }} />
-        </div>
+      <div className="kit-grid4" style={{ marginTop: 14 }}>
+        <Tile tone="blue" icon="users" label="Students" value={loading ? "—" : <CountUp value={inYear.length} />} sub={year ? `Session ${year}` : "All sessions"} />
+        <Tile tone="butter" icon="folder" label="Batches" value={loading ? "—" : <CountUp value={batches.length} />} sub={center === "All" ? "Both centres" : center} delay={0.05} />
+        <Tile tone="sage" icon="spark" label="From the ERP" value={loading ? "—" : <CountUp value={fromErp} />} sub="Added by the ERP link" delay={0.1} />
+        <Tile tone={noEmail ? "coral" : "teal"} icon="mail" label="No parent email" value={loading ? "—" : <CountUp value={noEmail} />} sub="They log in with mobile" delay={0.15} />
       </div>
 
-      {/* Table */}
-      <div style={S.card}>
+      <div className="kit-bar">
+        <SegPill label="Centre" value={center} onChange={setCenter} options={CENTERS.map(c => ({ value: c, label: c === "All" ? "All centres" : c }))} />
+        <select className="kit-input st-pill-select" value={filterBatch} onChange={e => { setFilterBatch(e.target.value); setLimit(PAGE); }} aria-label="Batch">
+          <option value="All">All batches</option>
+          {batches.map(b => <option key={b.id} value={b.name}>{b.name}</option>)}
+        </select>
+        <span className="grow" />
+        {someSelected && (
+          <button type="button" className="kap-btn" style={{ background: "var(--kap-latebg)", color: "var(--kap-late)" }} onClick={() => setShowBulkDelete(true)}>
+            <Icon name="trash" size={14} /> Delete {selected.size}
+          </button>
+        )}
+        <Search value={search} onChange={setSearch} placeholder="Name or roll number" />
+      </div>
+
+      <section className="kap-card kap-rise st-card">
         <div style={{ overflowX: "auto" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
+          <table className="kit-table st-table">
             <thead>
               <tr>
-                <th style={{ ...S.th, width: 36, paddingRight: 0 }}>
-                  <input type="checkbox" checked={allSelected} onChange={toggleAll}
-                    style={{ width: 15, height: 15, cursor: "pointer", accentColor: "var(--admin-accent)" }} />
-                </th>
-                <th style={S.th}>Name</th>
-                <th style={S.th}>Enrollment No</th>
-                {/* Batch header with column filter dropdown */}
-                <th style={{ ...S.th, position: "relative" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
-                    <span>Batch</span>
-                    <button
-                      onClick={e => { e.stopPropagation(); setShowBatchFilter(p => !p); }}
-                      title={filterBatch !== "All" ? `Filtered: ${filterBatch}` : "Filter by batch"}
-                      style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 18, height: 18, borderRadius: 4, border: "none", cursor: "pointer", background: filterBatch !== "All" ? "var(--admin-accent)" : "rgba(128,128,128,0.12)", color: filterBatch !== "All" ? "#fff" : "var(--admin-text-faint)", flexShrink: 0 }}
-                    >
-                      <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
-                    </button>
-                  </div>
-                  {showBatchFilter && (
-                    <div style={{ position: "absolute", top: "calc(100% + 4px)", left: 0, zIndex: 30, background: "var(--admin-card-bg)", border: "1px solid var(--admin-card-border)", borderRadius: 10, boxShadow: "0 6px 24px rgba(0,0,0,0.15)", padding: 6, minWidth: 170, maxHeight: 280, overflowY: "auto" }}>
-                      {["All", ...batches.map(b => b.name)].map(b => (
-                        <button key={b} onClick={() => { setFilterBatch(b); setShowBatchFilter(false); }}
-                          style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", textAlign: "left", padding: "6px 10px", borderRadius: 7, border: "none", background: filterBatch === b ? "var(--admin-accent)" : "transparent", color: filterBatch === b ? "#fff" : "var(--admin-text)", fontSize: 12, fontWeight: filterBatch === b ? 700 : 400, cursor: "pointer", textTransform: "none", letterSpacing: 0 }}
-                        >
-                          {b !== "All" && <span style={{ width: 8, height: 8, borderRadius: 2, background: filterBatch === b ? "#fff" : batchColor(b), display: "inline-block", flexShrink: 0 }} />}
-                          {b === "All" ? "All Batches" : b}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </th>
-                <th style={S.th}>Center</th>
-                <th style={S.th}>Parent Name</th>
-                <th style={S.th}>Phone</th>
-                <th style={S.th}>Email</th>
-                <th style={S.th}>Actions</th>
+                <th style={{ width: 34 }}><input type="checkbox" className="st-check" checked={allSelected} onChange={toggleAll} aria-label="Select all" /></th>
+                <th>Student</th><th>Batch</th><th className="rs-hide-sm">Centre</th><th className="rs-hide-sm">Parent</th><th className="rs-hide-sm">Email</th><th />
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={9} style={{ padding: 40, textAlign: "center", color: "var(--admin-text-faint)" }}>Loading...</td></tr>
+                <tr><td colSpan={7}><div className="rs-skel" style={{ height: 220 }} /></td></tr>
               ) : displayStudents.length === 0 ? (
-                <tr><td colSpan={9} style={{ padding: 40, textAlign: "center", color: "var(--admin-text-faint)" }}>No students found</td></tr>
-              ) : displayStudents.map(s => {
-                const cs = centerStyle(s.center);
+                <tr><td colSpan={7} style={{ padding: 36, textAlign: "center", color: "var(--admin-text-faint)" }}>{search ? `No student matches “${search}”` : "No students here"}</td></tr>
+              ) : shown.map(s => {
                 const isChecked = selected.has(s.id);
                 return (
-                  <tr key={s.id} style={{ ...S.row, background: isChecked ? "rgba(79,70,229,0.04)" : undefined }}>
-                    <td style={{ ...S.td, width: 36, paddingRight: 0 }}>
-                      <input type="checkbox" checked={isChecked} onChange={() => toggleOne(s.id)}
-                        style={{ width: 15, height: 15, cursor: "pointer", accentColor: "var(--admin-accent)" }} />
+                  <tr key={s.id} className={isChecked ? "st-on" : undefined}>
+                    <td><input type="checkbox" className="st-check" checked={isChecked} onChange={() => toggleOne(s.id)} aria-label={`Select ${s.name}`} /></td>
+                    <td>
+                      <Link href={`/admin/students/${s.id}`} className="st-who">
+                        <span className={`bt-mono st-av tone-${toneFor(s.name)}`}>{initials(s.name)}</span>
+                        <span style={{ minWidth: 0 }}><span className="rs-name st-name">{s.name}</span><span className="rs-roll" style={{ display: "block" }}>{s.enrollmentNo}</span></span>
+                      </Link>
                     </td>
-                    <td style={{ ...S.td, fontWeight: 600, color: "var(--admin-text)", maxWidth: 140, overflow: "hidden", textOverflow: "ellipsis" }}>{s.name}</td>
-                    <td style={{ ...S.td, color: "var(--admin-text-muted)", fontFamily: "monospace" }}>{s.enrollmentNo}</td>
-                    <td style={S.td}>
-                      <span style={{ background: batchColor(s.batch), color: "#fff", borderRadius: 7, padding: "3px 8px", fontSize: 10, fontWeight: 700, letterSpacing: 0.3, display: "inline-block", whiteSpace: "nowrap", maxWidth: 120, overflow: "hidden", textOverflow: "ellipsis" }}>{s.batch || "—"}</span>
+                    <td><span className="st-batch">{s.batch || "—"}</span></td>
+                    <td className="rs-hide-sm" style={{ color: "var(--admin-text-muted)" }}>{s.center || "—"}</td>
+                    <td className="rs-hide-sm">
+                      <div style={{ color: "var(--admin-text)", fontWeight: 600 }}>{s.parent?.name ?? "—"}</div>
+                      {s.parent?.phone && <a href={`tel:${s.parent.phone}`} className="rs-roll st-phone">{s.parent.phone}</a>}
                     </td>
-                    <td style={S.td}>
-                      <span style={{ background: cs.bg, color: cs.color, borderRadius: 100, padding: "3px 8px", fontSize: 10, fontWeight: 600, display: "inline-block", whiteSpace: "nowrap" }}>{s.center || "—"}</span>
-                    </td>
-                    <td style={{ ...S.td, color: "var(--admin-text-muted)", maxWidth: 120, overflow: "hidden", textOverflow: "ellipsis" }}>{s.parent?.name ?? "—"}</td>
-                    <td style={{ ...S.td, color: "var(--admin-accent)", fontFamily: "monospace" }}>{s.parent?.phone ?? "—"}</td>
-                    <td style={{ ...S.td, maxWidth: 160, overflow: "hidden", textOverflow: "ellipsis" }}>
-                      {s.parent?.email
-                        ? <span style={{ color: "var(--admin-accent)" }}>{s.parent.email}</span>
-                        : <span style={{ color: "var(--admin-text-faint)", fontStyle: "italic" }}>not set</span>
-                      }
-                    </td>
-                    <td style={{ ...S.td, paddingRight: 12 }}>
-                      <div style={{ display: "flex", gap: 5 }}>
-                        <button onClick={() => openEdit(s)} style={{ width: 28, height: 28, border: "1px solid var(--admin-card-border)", borderRadius: 7, background: "var(--admin-card-bg)", color: "#5B6FD6", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                        </button>
-                        <button onClick={() => setDeleteStudent(s)} style={{ width: 28, height: 28, border: "1px solid #FCA5A5", borderRadius: 7, background: "#FFF5F5", color: "#C0492C", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
-                        </button>
+                    <td className="rs-hide-sm st-email">{s.parent?.email ? s.parent.email : <span style={{ color: "var(--admin-text-faint)" }}>Not set</span>}</td>
+                    <td className="num">
+                      <div className="st-actions">
+                        <Link href={`/admin/students/${s.id}`} className="kit-iconbtn st-open" aria-label={`Open ${s.name}`} title="Open profile"><Icon name="arrow" size={15} /></Link>
+                        <button type="button" className="kit-iconbtn st-open" onClick={() => openEdit(s)} aria-label={`Edit ${s.name}`} title="Edit details"><Icon name="edit" size={15} /></button>
+                        <button type="button" className="kit-iconbtn" onClick={() => setDeleteStudent(s)} aria-label={`Delete ${s.name}`} title="Delete"><Icon name="trash" size={15} /></button>
                       </div>
                     </td>
                   </tr>
@@ -424,161 +316,99 @@ export default function StudentsPage() {
             </tbody>
           </table>
         </div>
-      </div>
+        {displayStudents.length > shown.length && (
+          <div className="st-more">
+            <span className="kap-sub" style={{ margin: 0 }}>Showing {shown.length} of {displayStudents.length}</span>
+            <button type="button" className="kap-btn kap-btn-line" onClick={() => setLimit(l => l + PAGE)}>Show {Math.min(PAGE, displayStudents.length - shown.length)} more</button>
+          </div>
+        )}
+      </section>
 
-      {/* Add Modal */}
       {showModal && (
-        <div style={S.overlay}>
-          <div style={{ ...S.modal, maxWidth: 520, maxHeight: "90vh", overflowY: "auto" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 24 }}>
-              <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: "var(--admin-text)" }}>Add New Student</h2>
-              <button onClick={() => setShowModal(false)} style={{ border: "none", background: "var(--admin-input-bg)", borderRadius: 8, width: 30, height: 30, cursor: "pointer", color: "var(--admin-text-muted)" }}>✕</button>
+        <Sheet title="Add a student" sub="Students from the ERP are added for you. Use this only for someone not in the ERP." onClose={closeAdd} width={600}>
+          <form onSubmit={handleSubmit}>
+            <StudentForm values={form} onChange={(k, v) => setForm(p => ({ ...p, [k]: v }))} batches={batches} />
+            <div className="st-form-foot">
+              <button type="button" className="kap-btn kap-btn-line" onClick={closeAdd}>Cancel</button>
+              <button type="submit" className="kap-btn kap-btn-ink" disabled={submitting}>{submitting ? "Adding…" : "Add student"}</button>
             </div>
-            <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-              <FormFields values={form} onChange={(k, v) => setForm(p => ({ ...p, [k]: v }))} />
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
-                <div>
-                  <label style={S.label}>Batch</label>
-                  <select value={form.batch} onChange={e => setForm(p => ({ ...p, batch: e.target.value }))} style={S.inp}>
-                    {batches.length === 0 && <option value="">No batches — create one first</option>}
-                    {batches.map(b => <option key={b.id} value={b.name}>{b.name}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label style={S.label}>Center</label>
-                  <select value={form.center} onChange={e => setForm(p => ({ ...p, center: e.target.value }))} style={S.inp}>
-                    <option value="College Road">College Road</option>
-                    <option value="Nashik Road">Nashik Road</option>
-                  </select>
-                </div>
-              </div>
-              <div style={{ display: "flex", gap: 10, marginTop: 6 }}>
-                <button type="button" onClick={() => setShowModal(false)} style={{ flex: 1, padding: "10px", border: "1.5px solid var(--admin-card-border)", borderRadius: 10, background: "var(--admin-card-bg)", color: "var(--admin-text)", fontSize: 14, fontWeight: 600, cursor: "pointer" }}>Cancel</button>
-                <button type="submit" disabled={submitting} style={{ flex: 1, padding: "10px", border: "none", borderRadius: 10, background: "var(--admin-accent)", color: "#fff", fontSize: 14, fontWeight: 700, cursor: submitting ? "not-allowed" : "pointer", opacity: submitting ? 0.7 : 1 }}>
-                  {submitting ? "Adding..." : "Add Student"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+          </form>
+        </Sheet>
       )}
 
-      {/* Edit Modal */}
       {editStudent && (
-        <div style={S.overlay}>
-          <div style={{ ...S.modal, maxWidth: 520, maxHeight: "90vh", overflowY: "auto" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 24 }}>
-              <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: "var(--admin-text)" }}>Edit Student</h2>
-              <button onClick={() => setEditStudent(null)} style={{ border: "none", background: "var(--admin-input-bg)", borderRadius: 8, width: 30, height: 30, cursor: "pointer", color: "var(--admin-text-muted)" }}>✕</button>
+        <Sheet title={`Edit ${editStudent.name}`} sub={editStudent.erpAdmissionId ? "This student comes from the ERP. Name and roll number changes should also be made in the ERP." : undefined} onClose={closeEdit} width={600}>
+          <form onSubmit={handleEditSubmit}>
+            <StudentForm values={editForm} onChange={(k, v) => setEditForm(p => ({ ...p, [k]: v }))} batches={batches} />
+            <div className="st-form-foot">
+              <button type="button" className="kap-btn kap-btn-line" onClick={closeEdit}>Cancel</button>
+              <button type="submit" className="kap-btn kap-btn-ink" disabled={editing}>{editing ? "Saving…" : "Save changes"}</button>
             </div>
-            <form onSubmit={handleEditSubmit} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-              <FormFields values={editForm} onChange={(k, v) => setEditForm(p => ({ ...p, [k]: v }))} />
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
-                <div>
-                  <label style={S.label}>Batch</label>
-                  <select value={editForm.batch} onChange={e => setEditForm(p => ({ ...p, batch: e.target.value }))} style={S.inp}>
-                    {batches.map(b => <option key={b.id} value={b.name}>{b.name}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label style={S.label}>Center</label>
-                  <select value={editForm.center} onChange={e => setEditForm(p => ({ ...p, center: e.target.value }))} style={S.inp}>
-                    <option value="College Road">College Road</option>
-                    <option value="Nashik Road">Nashik Road</option>
-                  </select>
-                </div>
-              </div>
-              <div style={{ display: "flex", gap: 10, marginTop: 6 }}>
-                <button type="button" onClick={() => setEditStudent(null)} style={{ flex: 1, padding: "10px", border: "1.5px solid var(--admin-card-border)", borderRadius: 10, background: "var(--admin-card-bg)", color: "var(--admin-text)", fontSize: 14, fontWeight: 600, cursor: "pointer" }}>Cancel</button>
-                <button type="submit" disabled={editing} style={{ flex: 1, padding: "10px", border: "none", borderRadius: 10, background: "var(--admin-accent)", color: "#fff", fontSize: 14, fontWeight: 700, cursor: editing ? "not-allowed" : "pointer", opacity: editing ? 0.7 : 1 }}>
-                  {editing ? "Saving..." : "Save Changes"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+          </form>
+        </Sheet>
       )}
 
-      {/* Import CSV Modal */}
       {showImport && (
-        <div style={S.overlay}>
-          <div style={{ ...S.modal, maxWidth: 520 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
-              <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: "var(--admin-text)" }}>Import Students from CSV</h2>
-              <button onClick={() => { setShowImport(false); setImportRows([]); }} style={{ border: "none", background: "var(--admin-input-bg)", borderRadius: 8, width: 30, height: 30, cursor: "pointer", color: "var(--admin-text-muted)" }}>✕</button>
-            </div>
-            <div style={{ background: "var(--admin-input-bg)", border: "1px solid var(--admin-card-border)", borderRadius: 10, padding: 12, marginBottom: 16, fontSize: 13, color: "var(--admin-text-muted)" }}>
-              Required columns: <strong style={{ color: "var(--admin-text)" }}>Name, EnrollmentNo, Batch, ParentName, ParentPhone</strong><br />
-              Optional: <strong style={{ color: "var(--admin-text)" }}>ParentEmail, Center</strong>
-            </div>
-            <input type="file" accept=".csv" onChange={handleImportFile}
-              style={{ width: "100%", padding: "10px 12px", border: "1.5px solid var(--admin-input-border)", borderRadius: 10, fontSize: 14, boxSizing: "border-box", background: "var(--admin-input-bg)", color: "var(--admin-text)", marginBottom: 14 }} />
-            {importRows.length > 0 && (
-              <div style={{ background: "var(--admin-input-bg)", borderRadius: 10, padding: 12, marginBottom: 14, maxHeight: 160, overflowY: "auto", border: "1px solid var(--admin-card-border)" }}>
-                <p style={{ margin: "0 0 8px", fontSize: 13, fontWeight: 600, color: "var(--admin-text)" }}>{importRows.length} students to import:</p>
-                {importRows.slice(0, 8).map((r, i) => (
-                  <p key={i} style={{ margin: "2px 0", fontSize: 12, color: "var(--admin-text-muted)" }}>
-                    {r.name} · {r.batch} · {r.center || (center !== "All" ? center : "College Road")} · {r.parentPhone}
-                  </p>
-                ))}
-                {importRows.length > 8 && <p style={{ fontSize: 12, color: "var(--admin-text-faint)", margin: "4px 0 0" }}>...and {importRows.length - 8} more</p>}
-              </div>
-            )}
-            <div style={{ display: "flex", gap: 10 }}>
-              <button onClick={() => { setShowImport(false); setImportRows([]); }} style={{ flex: 1, padding: "10px", border: "1.5px solid var(--admin-card-border)", borderRadius: 10, background: "var(--admin-card-bg)", color: "var(--admin-text)", fontSize: 14, fontWeight: 600, cursor: "pointer" }}>Cancel</button>
-              <button onClick={handleImport} disabled={importing || importRows.length === 0}
-                style={{ flex: 1, padding: "10px", border: "none", borderRadius: 10, background: importing || !importRows.length ? "#9CA3AF" : "#2F8A57", color: "#fff", fontSize: 14, fontWeight: 700, cursor: importing || !importRows.length ? "not-allowed" : "pointer" }}>
-                {importing ? "Importing..." : `Import ${importRows.length} Students`}
-              </button>
-            </div>
-          </div>
-        </div>
+        <Sheet title="Import students from CSV" onClose={closeImport} width={560}
+          footer={<>
+            <button type="button" className="kap-btn kap-btn-line" onClick={closeImport}>Cancel</button>
+            <button type="button" className="kap-btn kap-btn-ink" onClick={handleImport} disabled={importing || importRows.length === 0} style={{ opacity: importing || !importRows.length ? .55 : 1 }}>
+              {importing ? "Importing…" : `Import ${importRows.length} students`}
+            </button>
+          </>}>
+          <p className="kap-sub" style={{ margin: "0 0 12px", lineHeight: 1.6 }}>
+            Columns needed: <b style={{ color: "var(--admin-text)" }}>Name, EnrollmentNo, Batch, ParentName, ParentPhone</b>. Optional: ParentEmail, Center.
+          </p>
+          <label className="rs-drop">
+            <input type="file" accept=".csv" onChange={handleImportFile} />
+            <span className="rs-drop-ico"><Icon name={importRows.length ? "check" : "file"} size={20} /></span>
+            <b>{importRows.length ? `${importRows.length} students ready` : "Choose the CSV file"}</b>
+            <span>{importRows.length ? "Check the list below" : "Saved from Excel as CSV"}</span>
+          </label>
+          {importRows.length > 0 && (
+            <table className="kit-table" style={{ marginTop: 12 }}>
+              <thead><tr><th>Student</th><th>Batch</th><th>Mobile</th></tr></thead>
+              <tbody>
+                {importRows.slice(0, 6).map((r, i) => <tr key={i}><td style={{ fontWeight: 700 }}>{r.name}</td><td>{r.batch}</td><td>{r.parentPhone}</td></tr>)}
+              </tbody>
+            </table>
+          )}
+          {importRows.length > 6 && <p className="kap-sub" style={{ marginTop: 8 }}>and {importRows.length - 6} more</p>}
+        </Sheet>
       )}
 
-      {/* Bulk Delete Modal */}
       {showBulkDelete && (
-        <div style={S.overlay}>
-          <div style={{ ...S.modal, maxWidth: 420 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-              <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: "var(--admin-text)" }}>Delete {selected.size} Student{selected.size !== 1 ? "s" : ""}?</h2>
-              <button onClick={() => setShowBulkDelete(false)} style={{ border: "none", background: "var(--admin-input-bg)", borderRadius: 8, width: 30, height: 30, cursor: "pointer", color: "var(--admin-text-muted)" }}>✕</button>
-            </div>
-            <p style={{ color: "var(--admin-text-muted)", fontSize: 14, margin: "0 0 24px 0", lineHeight: 1.6 }}>
-              This will permanently delete <strong style={{ color: "var(--admin-text)" }}>{selected.size} student{selected.size !== 1 ? "s" : ""}</strong> and all their attendance records. This cannot be undone.
-            </p>
-            <div style={{ display: "flex", gap: 10 }}>
-              <button onClick={() => setShowBulkDelete(false)} style={{ flex: 1, padding: "10px", border: "1.5px solid var(--admin-card-border)", borderRadius: 10, background: "var(--admin-card-bg)", color: "var(--admin-text)", fontSize: 14, fontWeight: 600, cursor: "pointer" }}>Cancel</button>
-              <button onClick={handleBulkDelete} disabled={bulkDeleting} style={{ flex: 1, padding: "10px", border: "none", borderRadius: 10, background: bulkDeleting ? "#FCA5A5" : "#C0492C", color: "#fff", fontSize: 14, fontWeight: 700, cursor: bulkDeleting ? "not-allowed" : "pointer" }}>
-                {bulkDeleting ? "Deleting..." : `Delete ${selected.size} Student${selected.size !== 1 ? "s" : ""}`}
-              </button>
-            </div>
-          </div>
-        </div>
+        <Sheet title={`Delete ${selected.size} student${selected.size !== 1 ? "s" : ""}?`} onClose={() => setShowBulkDelete(false)} width={440}
+          footer={<>
+            <button type="button" className="kap-btn kap-btn-line" onClick={() => setShowBulkDelete(false)}>Keep them</button>
+            <button type="button" className="kap-btn" style={{ background: "var(--kap-late)", color: "#fff" }} onClick={handleBulkDelete} disabled={bulkDeleting}>
+              <Icon name="trash" size={14} /> {bulkDeleting ? "Deleting…" : `Delete ${selected.size}`}
+            </button>
+          </>}>
+          <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6, color: "var(--admin-text-muted)" }}>
+            This deletes the students and all their attendance for good. Students that come from the ERP come back with the next sync while their admission is active.
+          </p>
+        </Sheet>
       )}
 
-      {/* Delete Modal */}
       {deleteStudent && (
-        <div style={S.overlay}>
-          <div style={{ ...S.modal, maxWidth: 420 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-              <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: "var(--admin-text)" }}>Delete Student</h2>
-              <button onClick={() => setDeleteStudent(null)} style={{ border: "none", background: "var(--admin-input-bg)", borderRadius: 8, width: 30, height: 30, cursor: "pointer", color: "var(--admin-text-muted)" }}>✕</button>
-            </div>
-            <p style={{ color: "var(--admin-text-muted)", fontSize: 14, margin: "0 0 24px 0", lineHeight: 1.6 }}>Delete <strong style={{ color: "var(--admin-text)" }}>{deleteStudent.name}</strong>? This removes all their attendance records.</p>
-            {deleteStudent.erpAdmissionId && (
-              <p style={{ color: "#D97706", fontSize: 13, margin: "-12px 0 20px 0", lineHeight: 1.6 }}>
-                This student comes from the ERP and will come back with the next ERP sync while the admission is active.
-                If it is a double, use <Link href="/admin/students/duplicates" style={{ color: "#6366F1" }}>Duplicates</Link> instead.
-              </p>
-            )}
-            <div style={{ display: "flex", gap: 10 }}>
-              <button onClick={() => setDeleteStudent(null)} style={{ flex: 1, padding: "10px", border: "1.5px solid var(--admin-card-border)", borderRadius: 10, background: "var(--admin-card-bg)", color: "var(--admin-text)", fontSize: 14, fontWeight: 600, cursor: "pointer" }}>Cancel</button>
-              <button onClick={handleDelete} disabled={deleting} style={{ flex: 1, padding: "10px", border: "none", borderRadius: 10, background: deleting ? "#FCA5A5" : "#C0492C", color: "#fff", fontSize: 14, fontWeight: 700, cursor: deleting ? "not-allowed" : "pointer" }}>
-                {deleting ? "Deleting..." : "Delete"}
-              </button>
-            </div>
-          </div>
-        </div>
+        <Sheet title="Delete this student?" onClose={() => setDeleteStudent(null)} width={440}
+          footer={<>
+            <button type="button" className="kap-btn kap-btn-line" onClick={() => setDeleteStudent(null)}>Keep</button>
+            <button type="button" className="kap-btn" style={{ background: "var(--kap-late)", color: "#fff" }} onClick={handleDelete} disabled={deleting}>
+              <Icon name="trash" size={14} /> {deleting ? "Deleting…" : "Delete"}
+            </button>
+          </>}>
+          <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6, color: "var(--admin-text-muted)" }}>
+            <b style={{ color: "var(--admin-text)" }}>{deleteStudent.name}</b> ({deleteStudent.enrollmentNo}) and all their attendance will be removed.
+          </p>
+          {deleteStudent.erpAdmissionId && (
+            <p style={{ margin: "12px 0 0", padding: "10px 12px", borderRadius: 14, background: "var(--kap-warnbg)", fontSize: 13, lineHeight: 1.55, color: "var(--admin-text)" }}>
+              This student comes from the ERP and will come back with the next sync while the admission is active.
+              If it is a double, use <Link href="/admin/students/duplicates" style={{ color: "var(--kap-ok)", fontWeight: 700 }}>Duplicates</Link> instead.
+            </p>
+          )}
+        </Sheet>
       )}
     </div>
   );
