@@ -1,5 +1,9 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { Icon, CountUp, SegPill } from "../ui";
+import { PageHead, Tile, Search } from "../kit";
+import "../students/students.css";
+import "../pages.css";
 
 // Owner-only page (middleware.ts sends staff logins away, and the API checks
 // the role too): every admin sign-in, failed sign-in, sign-out and change.
@@ -29,6 +33,7 @@ const ACTION_LABEL: Record<string, string> = {
   "student.import": "Imported students (CSV)",
   "batch.create": "Created batch",
   "batch.delete": "Deleted batch",
+  "batch.rename": "Renamed batch",
   "batch.erp_name_link": "Linked ERP batch name",
   "batch.erp_name_unlink": "Unlinked ERP batch name",
   "results.upload": "Uploaded test results",
@@ -41,9 +46,9 @@ const ACTION_LABEL: Record<string, string> = {
 };
 
 function tone(action: string): string {
-  if (action === "login_failed" || action === "login_blocked" || action.endsWith("delete")) return "#C0492C";
-  if (action === "login" || action === "logout") return "#4A73C9";
-  return "var(--admin-text)";
+  if (action === "login_failed" || action === "login_blocked" || action.endsWith("delete")) return "late";
+  if (action === "login" || action === "logout") return "blue";
+  return "";
 }
 
 function device(ua: string): string {
@@ -107,86 +112,51 @@ export default function ActivityPage() {
   const failedToday = todays.filter(r => r.action === "login_failed" || r.action === "login_blocked").length;
   const peopleToday = new Set(todays.filter(r => r.action === "login").map(r => r.actorName.toLowerCase())).size;
 
-  const chip = (active: boolean): React.CSSProperties => ({
-    padding: "6px 14px", borderRadius: 100, border: "1px solid",
-    borderColor: active ? "var(--admin-accent)" : "var(--admin-card-border)",
-    background: active ? "var(--admin-accent)" : "var(--admin-input-bg)",
-    color: active ? "#fff" : "var(--admin-text-muted)", fontSize: 12, fontWeight: 600, cursor: "pointer",
-  });
-  const th: React.CSSProperties = { textAlign: "left", padding: "10px 12px", fontSize: 11, fontWeight: 700, color: "var(--admin-text-faint)", textTransform: "uppercase", letterSpacing: 0.6, borderBottom: "1px solid var(--admin-card-border)" };
-  const td: React.CSSProperties = { padding: "10px 12px", fontSize: 13, color: "var(--admin-text)", borderBottom: "1px solid var(--admin-card-border)", verticalAlign: "top" };
+  const changesToday = todays.filter(r => !r.action.startsWith("login") && r.action !== "logout" && r.action !== "student.view").length;
 
   return (
     <div className="admin-page">
-      <div style={{ marginBottom: 20 }}>
-        <h1 style={{ fontSize: 26, fontWeight: 700, color: "var(--admin-text)", margin: 0 }}>Login history</h1>
-        <p style={{ color: "var(--admin-text-muted)", marginTop: 4, fontSize: 13 }}>
-          Who signed in to the admin portal, from which device, and what they changed. Only owner logins see this page.
-        </p>
+      <PageHead crumb="Login history" title="Login history"
+        sub="Who signed in, from which device, and what they changed. Only owner logins see this page." />
+
+      {!ready && <div className="pg-note"><Icon name="alert" size={16} /> The history table is not set up on the database yet, so nothing is being recorded.</div>}
+
+      <div className="kit-grid3" style={{ marginTop: 14 }}>
+        <Tile tone="blue" icon="users" label="People signed in today" value={<CountUp value={peopleToday} />} sub="From the latest 100 entries" />
+        <Tile tone={failedToday ? "coral" : "sage"} icon="lock" label="Wrong passwords today" value={<CountUp value={failedToday} />} sub={failedToday ? "Check who it was below" : "All clear"} delay={0.05} />
+        <Tile tone="butter" icon="edit" label="Changes today" value={<CountUp value={changesToday} />} sub="Students, batches, results" delay={0.1} />
       </div>
 
-      {!ready && (
-        <div style={{ padding: 14, borderRadius: 10, background: "#FFF7ED", border: "1px solid #FED7AA", color: "#9A3412", fontSize: 13, marginBottom: 16 }}>
-          The history table is not set up on the database yet, so nothing is being recorded. It starts once the database update is done.
-        </div>
-      )}
-
-      <div style={{ display: "flex", gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
-        <div style={{ padding: "12px 16px", borderRadius: 12, background: "var(--admin-card-bg)", border: "1px solid var(--admin-card-border)", minWidth: 150 }}>
-          <div style={{ fontSize: 11, color: "var(--admin-text-faint)", fontWeight: 600 }}>People signed in today</div>
-          <div style={{ fontSize: 22, fontWeight: 700, color: "var(--admin-text)" }}>{peopleToday}</div>
-        </div>
-        <div style={{ padding: "12px 16px", borderRadius: 12, background: "var(--admin-card-bg)", border: "1px solid var(--admin-card-border)", minWidth: 150 }}>
-          <div style={{ fontSize: 11, color: "var(--admin-text-faint)", fontWeight: 600 }}>Wrong passwords today</div>
-          <div style={{ fontSize: 22, fontWeight: 700, color: failedToday ? "#C0492C" : "var(--admin-text)" }}>{failedToday}</div>
-        </div>
+      <div className="kit-bar">
+        <SegPill label="Show" value={filter} onChange={setFilter} options={FILTERS.map(f => ({ value: f.key, label: f.label }))} />
+        <span className="grow" />
+        <Search value={q} onChange={setQ} placeholder="Name, IP or student" />
       </div>
 
-      <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap", alignItems: "center" }}>
-        {FILTERS.map(f => (
-          <button key={f.key} onClick={() => setFilter(f.key)} style={chip(filter === f.key)}>{f.label}</button>
-        ))}
-        <input
-          placeholder="Search name, IP or student…"
-          value={q}
-          onChange={e => setQ(e.target.value)}
-          style={{ marginLeft: "auto", minWidth: 240, padding: "8px 12px", border: "1px solid var(--admin-card-border)", borderRadius: 8, fontSize: 13, color: "var(--admin-text)", background: "var(--admin-input-bg)", outline: "none" }}
-        />
-      </div>
-
-      <div style={{ background: "var(--admin-card-bg)", border: "1px solid var(--admin-card-border)", borderRadius: 12, overflowX: "auto" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 760 }}>
-          <thead>
-            <tr><th style={th}>When</th><th style={th}>Who</th><th style={th}>What</th><th style={th}>Details</th><th style={th}>Device</th><th style={th}>IP</th></tr>
-          </thead>
+      <section className="kap-card st-card kap-rise">
+        <table className="kit-table">
+          <thead><tr><th>When</th><th>Who</th><th>What</th><th>Details</th><th className="rs-hide-sm">Device</th><th className="rs-hide-sm">IP</th></tr></thead>
           <tbody>
             {rows.map(r => (
               <tr key={r.id}>
-                <td style={{ ...td, whiteSpace: "nowrap", color: "var(--admin-text-muted)" }}>{when(r.at)}</td>
-                <td style={td}>
-                  <span style={{ fontWeight: 600 }}>{r.actorName || "—"}</span>
-                  {r.role === "owner" && <span style={{ marginLeft: 6, fontSize: 10, fontWeight: 700, color: "var(--admin-accent)" }}>OWNER</span>}
-                </td>
-                <td style={{ ...td, color: tone(r.action), fontWeight: 600 }}>{ACTION_LABEL[r.action] ?? r.action}</td>
-                <td style={{ ...td, color: "var(--admin-text-muted)" }}>{detailText(r)}</td>
-                <td style={{ ...td, color: "var(--admin-text-muted)", whiteSpace: "nowrap" }} title={r.userAgent}>{device(r.userAgent)}</td>
-                <td style={{ ...td, color: "var(--admin-text-muted)", fontFamily: "ui-monospace, monospace", fontSize: 12 }}>{r.ip || "—"}</td>
+                <td className="pg-muted">{when(r.at)}</td>
+                <td><span className="rs-name">{r.actorName || "—"}</span>{r.role === "owner" && <span className="pg-badge ink" style={{ marginLeft: 8, padding: "1px 8px", fontSize: 10.5 }}>Owner</span>}</td>
+                <td><span className={`lh-what ${tone(r.action)}`}>{ACTION_LABEL[r.action] ?? r.action}</span></td>
+                <td className="lh-detail">{detailText(r)}</td>
+                <td className="rs-hide-sm pg-muted" title={r.userAgent}>{device(r.userAgent)}</td>
+                <td className="rs-hide-sm pg-mono">{r.ip || "—"}</td>
               </tr>
             ))}
-            {!loading && rows.length === 0 && (
-              <tr><td colSpan={6} style={{ ...td, textAlign: "center", padding: 40, color: "var(--admin-text-faint)" }}>Nothing recorded yet.</td></tr>
-            )}
+            {loading && rows.length === 0 && <tr><td colSpan={6}><div className="rs-skel" style={{ height: 160 }} /></td></tr>}
+            {!loading && rows.length === 0 && <tr><td colSpan={6} style={{ textAlign: "center", padding: 40, color: "var(--admin-text-faint)" }}>Nothing recorded yet.</td></tr>}
           </tbody>
         </table>
-      </div>
-
-      <div style={{ textAlign: "center", marginTop: 16 }}>
-        {loading ? (
-          <span style={{ fontSize: 13, color: "var(--admin-text-faint)" }}>Loading…</span>
-        ) : more ? (
-          <button onClick={() => load(rows[rows.length - 1]?.at)} style={chip(false)}>Show older</button>
-        ) : null}
-      </div>
+        {(more || (loading && rows.length > 0)) && (
+          <div className="pg-more">
+            <button type="button" className="kap-btn kap-btn-line" disabled={loading} onClick={() => load(rows[rows.length - 1]?.at)}>{loading ? "Loading…" : "Show older"}</button>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

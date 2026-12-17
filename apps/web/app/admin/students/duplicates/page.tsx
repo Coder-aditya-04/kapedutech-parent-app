@@ -1,6 +1,11 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { Icon } from "../../ui";
+import { PageHead, Toast, Empty } from "../../kit";
+import "../../batches/batches.css";
+import "../students.css";
+import "../../pages.css";
 
 // Students > Duplicates: the same child in KAP Connect twice. Usually an
 // older KAP Connect record plus the copy the ERP sync made under the new
@@ -17,9 +22,7 @@ type G = { kind: "same-number" | "older-number"; students: S[]; samePhone: boole
 const DISMISS_KEY = "admin_dup_not_same";
 const pairKey = (g: G) => g.students.map(s => s.id).sort().join("|");
 
-const card: React.CSSProperties = {
-  background: "var(--admin-card-bg)", border: "1px solid var(--admin-card-border)", borderRadius: 16, padding: 18,
-};
+const initials = (n: string) => n.trim().split(/\s+/).slice(0, 2).map(w => w[0] ?? "").join("").toUpperCase();
 
 export default function DuplicatesPage() {
   const [groups, setGroups] = useState<G[] | null>(null);
@@ -41,6 +44,12 @@ export default function DuplicatesPage() {
       })
       .catch(() => setGroups([]));
   }, []);
+
+  useEffect(() => {
+    if (!note) return;
+    const t = setTimeout(() => setNote(null), 5000);
+    return () => clearTimeout(t);
+  }, [note]);
 
   const visible = useMemo(() => (groups ?? []).filter(g => showHidden || !notSame.has(pairKey(g))), [groups, notSame, showHidden]);
   const hidden = (groups ?? []).length - (groups ?? []).filter(g => !notSame.has(pairKey(g))).length;
@@ -67,63 +76,58 @@ export default function DuplicatesPage() {
   }
 
   return (
-    <div style={{ padding: "28px 28px 60px", maxWidth: 1100, margin: "0 auto" }}>
-      <Link href="/admin/students" style={{ fontSize: 13, color: "var(--admin-text-muted)", textDecoration: "none" }}>← Students</Link>
-      <h1 style={{ margin: "8px 0 4px", fontSize: 22, fontWeight: 800, color: "var(--admin-text)" }}>Possible duplicates</h1>
-      <p style={{ margin: "0 0 18px", fontSize: 13, color: "var(--admin-text-muted)", lineHeight: 1.6, maxWidth: 760 }}>
-        The same child listed twice. Check the name, phone and batch, then press <b>Keep this one</b> on the record to keep
-        (usually the older one, with the attendance). The other record&apos;s attendance and results move across, the kept record
-        takes the ERP roll number, and the copy is deleted. The ERP sync will not bring it back.
-        If two cards are different children, press <b>Not the same</b>.
-      </p>
-      {note && <div style={{ ...card, padding: "10px 14px", marginBottom: 14, fontSize: 13, color: note.ok ? "#059669" : "#DC2626" }}>{note.msg}</div>}
-      {groups === null ? <div style={{ color: "var(--admin-text-faint)" }}>Loading…</div> : (
-        <>
-          <div style={{ display: "flex", gap: 12, alignItems: "center", marginBottom: 14, fontSize: 13, color: "var(--admin-text-muted)" }}>
-            <span>{visible.length} to check</span>
-            {hidden > 0 && <button onClick={() => setShowHidden(v => !v)} style={{ border: "none", background: "transparent", color: "#6366F1", cursor: "pointer", fontSize: 13 }}>
-              {showHidden ? "Hide" : "Show"} {hidden} marked not the same</button>}
-          </div>
-          {visible.length === 0 && <div style={{ ...card, color: "var(--admin-text-muted)", fontSize: 14 }}>No duplicates found.</div>}
-          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            {visible.map(g => {
-              const k = pairKey(g);
-              return (
-                <div key={k} style={card}>
-                  <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 10, fontSize: 12, flexWrap: "wrap" }}>
-                    <span style={{ padding: "3px 10px", borderRadius: 999, background: "var(--admin-input-bg)", color: "var(--admin-text-muted)", fontWeight: 600 }}>
-                      {g.kind === "same-number" ? "Same enrollment no" : "Older KAP record + ERP copy"}
-                    </span>
-                    <span style={{ color: g.samePhone ? "#059669" : "#D97706", fontWeight: 600 }}>
-                      {g.samePhone ? "Same parent phone" : "Different parent phone: check it is the same child"}
-                    </span>
+    <div className="admin-page">
+      <Toast toast={note} />
+      <PageHead crumb="Students › Duplicates" title="Possible duplicates"
+        sub={groups === null ? "Loading…" : `${visible.length} to check${hidden ? ` · ${hidden} marked not the same` : ""}`}
+        actions={<>
+          {hidden > 0 && <button type="button" className="kap-btn kap-btn-line" onClick={() => setShowHidden(v => !v)}>{showHidden ? "Hide" : "Show"} {hidden} marked not the same</button>}
+          <Link href="/admin/students" className="kap-btn kap-btn-line"><Icon name="back" size={14} /> Students</Link>
+        </>} />
+
+      <div className="pg-note" style={{ background: "rgba(var(--g-blue), .1)", color: "var(--admin-text)" }}>
+        <Icon name="alert" size={16} />
+        <span>The same child listed twice. Check the name, phone and batch, then press <b>Keep this one</b> on the record to keep (usually the older one, with the attendance). Its attendance and results stay, the other record&apos;s move across, it takes the ERP roll number, and the copy is deleted. The ERP sync will not bring it back. If they are different children, press <b>Not the same</b>.</span>
+      </div>
+
+      {groups === null ? (
+        <div className="rs-skel" style={{ height: 220, marginTop: 14 }} />
+      ) : visible.length === 0 ? (
+        <section className="kap-card pg-card"><Empty icon="check" title="No duplicates found" sub="Every student is listed once." /></section>
+      ) : visible.map((g, gi) => {
+        const k = pairKey(g);
+        return (
+          <section key={k} className="kap-card dp-group kap-rise" style={{ animationDelay: `${Math.min(gi, 8) * 0.03}s` }}>
+            <div className="dp-top">
+              <span className="pg-badge">{g.kind === "same-number" ? "Same roll number" : "Older KAP record + ERP copy"}</span>
+              <span className={`pg-badge ${g.samePhone ? "ok" : "warn"}`}>{g.samePhone ? "Same parent phone" : "Different parent phone: check it is the same child"}</span>
+              <span style={{ flex: 1 }} />
+              <button type="button" className="kap-btn kap-btn-line pg-small" onClick={() => dismiss(g)}>Not the same</button>
+            </div>
+            <div className="dp-pair" style={{ gridTemplateColumns: `repeat(${g.students.length}, minmax(0, 1fr))` }}>
+              {g.students.map(s => (
+                <div key={s.id} className="dp-rec">
+                  <div className="dp-who">
+                    <span className={`bt-mono st-av tone-${s.erpAdmissionId ? "sage" : "blue"}`}>{initials(s.name)}</span>
+                    <span><span className="rs-name" style={{ display: "block" }}>{s.name}</span><span className="rs-roll">{s.enrollmentNo} · {s.center}</span></span>
                     <span style={{ flex: 1 }} />
-                    <button onClick={() => dismiss(g)} style={{ border: "none", background: "transparent", color: "var(--admin-text-faint)", cursor: "pointer", fontSize: 12 }}>Not the same</button>
+                    <span className={`pg-badge ${s.erpAdmissionId ? "ok" : ""}`}>{s.erpAdmissionId ? "From ERP" : "KAP Connect"}</span>
                   </div>
-                  <div style={{ display: "grid", gridTemplateColumns: `repeat(${g.students.length}, minmax(0,1fr))`, gap: 10 }}>
-                    {g.students.map(s => (
-                      <div key={s.id} style={{ padding: 12, borderRadius: 12, background: "var(--admin-input-bg)", display: "flex", flexDirection: "column", gap: 4, fontSize: 13 }}>
-                        <div style={{ fontWeight: 700, color: "var(--admin-text)" }}>{s.name}</div>
-                        <div style={{ color: "var(--admin-text-muted)" }}>{s.enrollmentNo} · {s.center}</div>
-                        <div style={{ color: "var(--admin-text-muted)" }}>Batch: {s.batch || "none"}</div>
-                        <div style={{ color: "var(--admin-text-muted)" }}>Parent: {s.parentPhone || "none"}</div>
-                        <div style={{ color: "var(--admin-text-faint)", fontSize: 12 }}>
-                          {s.erpAdmissionId ? "From ERP" : "Added in KAP Connect"} · {s.attendance} attendance · {s.results} results
-                        </div>
-                        <button disabled={!!busy} onClick={() => void keep(g, s.id)}
-                          style={{ marginTop: 6, padding: "8px 12px", borderRadius: 10, border: "none", background: "#08BD80", color: "#fff",
-                            fontSize: 13, fontWeight: 600, cursor: busy ? "not-allowed" : "pointer", opacity: busy && busy !== k ? 0.5 : 1 }}>
-                          {busy === k ? "Merging…" : "Keep this one"}
-                        </button>
-                      </div>
-                    ))}
-                  </div>
+                  <dl className="dp-facts">
+                    <dt>Batch</dt><dd>{s.batch || "None"}</dd>
+                    <dt>Parent</dt><dd>{s.parentPhone || "None"}</dd>
+                    <dt>Attendance</dt><dd>{s.attendance} days</dd>
+                    <dt>Results</dt><dd>{s.results} tests</dd>
+                  </dl>
+                  <button type="button" className="kap-btn kap-btn-ink" disabled={!!busy} onClick={() => void keep(g, s.id)} style={{ opacity: busy && busy !== k ? .5 : 1 }}>
+                    <Icon name="check" size={14} /> {busy === k ? "Merging…" : "Keep this one"}
+                  </button>
                 </div>
-              );
-            })}
-          </div>
-        </>
-      )}
+              ))}
+            </div>
+          </section>
+        );
+      })}
     </div>
   );
 }

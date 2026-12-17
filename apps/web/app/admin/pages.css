@@ -1,0 +1,80 @@
+/* Shared bits for the smaller admin pages (Settings, Users, Login history, Duplicates). */
+@import "./results/results.css";
+
+.pg-card { padding: 20px 22px; margin-top: 14px; }
+.pg-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.pg-card-head .kap-h { margin: 0; }
+.pg-card-head .kap-sub { margin: 4px 0 0; }
+.pg-note { display: flex; gap: 10px; align-items: flex-start; padding: 12px 16px; border-radius: 16px; margin-top: 14px; font-size: 13px; line-height: 1.5; background: var(--kap-warnbg); color: var(--kap-warn); }
+.pg-badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; background: var(--kap-hair); color: var(--admin-text-muted); }
+.pg-badge.ok { background: var(--kap-okbg); color: var(--kap-ok); }
+.pg-badge.late { background: var(--kap-latebg); color: var(--kap-late); }
+.pg-badge.warn { background: var(--kap-warnbg); color: var(--kap-warn); }
+.pg-badge.ink { background: var(--kap-ink); color: var(--admin-bg); }
+.pg-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; color: var(--admin-text-muted); }
+.pg-muted { color: var(--admin-text-muted); }
+.pg-acts { display: flex; justify-content: flex-end; gap: 6px; }
+.pg-small { padding: 6px 12px !important; font-size: 12.5px !important; }
+.pg-more { display: flex; justify-content: center; padding: 14px 0 4px; }
+
+/* Users */
+.us-form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) auto; gap: 12px; align-items: end; }
+.us-off { opacity: .55; }
+.us-role { width: auto; padding: 6px 30px 6px 12px; border-radius: 999px; font-size: 12.5px; }
+
+/* Login history */
+.lh-what { font-weight: 700; }
+.lh-what.late { color: var(--kap-late); }
+.lh-what.blue { color: rgb(var(--g-blue)); }
+.lh-detail { white-space: normal !important; color: var(--admin-text-muted); max-width: 320px; }
+
+/* Duplicates */
+.dp-group { padding: 16px 18px; margin-top: 12px; }
+.dp-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.dp-pair { display: grid; gap: 12px; }
+.dp-rec { padding: 14px; border-radius: 18px; background: rgba(255, 255, 255, .5); box-shadow: inset 0 0 0 1px var(--kap-hair); display: flex; flex-direction: column; gap: 8px; }
+.dark .dp-rec { background: rgba(255, 255, 255, .04); }
+.dp-who { display: flex; align-items: center; gap: 10px; }
+.dp-facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 12.5px; margin: 0; }
+.dp-facts dt { color: var(--admin-text-faint); }
+.dp-facts dd { margin: 0; color: var(--admin-text); font-weight: 600; }
+.dp-rec .kap-btn { justify-content: center; margin-top: 4px; }
+
+/* Settings */
+.se-grid { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 18px; align-items: start; }
+.se-batches { display: flex; flex-direction: column; gap: 4px; max-height: 460px; overflow: auto; padding-right: 4px; }
+.se-batch { border: 0; background: transparent; text-align: left; padding: 10px 12px; border-radius: 14px; cursor: pointer; font: inherit; color: inherit; transition: background-color .2s ease; }
+.se-batch:hover { background: rgba(var(--g-sage), .08); }
+.se-batch[aria-pressed="true"] { background: var(--kap-ink); color: var(--admin-bg); }
+.se-batch b { display: block; font-size: 13.5px; }
+.se-batch span { font-size: 11.5px; opacity: .7; }
+.se-row { display: grid; grid-template-columns: minmax(0, 1fr) 120px 36px; gap: 10px; align-items: center; margin-bottom: 8px; }
+.se-head { font-size: 12px; font-weight: 700; color: var(--admin-text-faint); margin-bottom: 6px; }
+.se-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 6px; }
+.se-pass { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--admin-text-muted); }
+.se-pass .kit-input { width: 72px; text-align: center; }
+.se-bar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: var(--kap-track); margin: 16px 0 10px; }
+.se-bar span { transition: width .6s cubic-bezier(.22, 1, .36, 1); }
+.se-key { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--admin-text-muted); }
+.se-key i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 6px; vertical-align: 0; }
+.se-how { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.se-how .kap-tile { padding: 16px; }
+.se-how b { display: block; font-size: 14px; color: var(--admin-text); margin-bottom: 6px; }
+.se-how code { display: block; font-size: 12.5px; font-weight: 700; color: var(--admin-text); margin-bottom: 6px; }
+.se-how p { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--admin-text-muted); }
+
+@media (max-width: 1000px) {
+  .us-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .se-grid, .se-how { grid-template-columns: minmax(0, 1fr); }
+  .se-batches { flex-direction: row; overflow-x: auto; max-height: none; }
+  .se-batch { flex: 0 0 auto; }
+  .dp-pair { grid-template-columns: minmax(0, 1fr) !important; }
+}
+
+/* Settings > ERP batch names */
+.eb-form { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.eb-arrow { color: var(--admin-text-faint); display: grid; place-items: center; }
+.eb-links { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
+.eb-link { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--kap-hair); font-size: 13.5px; }
+.eb-link b { color: var(--admin-text); }
+@media (max-width: 800px) { .eb-form { grid-template-columns: minmax(0, 1fr); } .eb-arrow { display: none; } }
