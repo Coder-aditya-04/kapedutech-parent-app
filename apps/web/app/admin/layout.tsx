@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { motion, AnimatePresence, MotionConfig } from "framer-motion";
 import { useAdminMe, resetAdminMe } from "@/lib/useAdminMe";
+import { canOpenPage, ROLE_LABEL } from "@/lib/admin-roles";
 import { Icon, useCountUp, type IconName } from "./ui";
 import YearPicker from "./YearPicker";
 import "./admin-theme.css";
@@ -23,6 +24,7 @@ const NAV: NavItem[] = [
   { href: "/admin/attendance", label: "Attendance", icon: "calendar", tone: "teal" },
   { href: "/admin/batches",    label: "Batches",    icon: "folder",   tone: "butter" },
   { href: "/admin/results",    label: "Results",    icon: "bars",     tone: "lilac" },
+  { href: "/admin/results/maker", label: "Result maker", icon: "trophy", tone: "teal" },
   { href: "/admin/analytics",  label: "Analytics",  icon: "pulse",    tone: "coral" },
   { href: "/admin/qr-codes",   label: "QR codes",   icon: "qr",       tone: "pink" },
   { href: "/admin/settings",   label: "Settings",   icon: "gear",     tone: "sage" },
@@ -34,12 +36,21 @@ const OWNER_NAV: NavItem[] = [
   { href: "/admin/activity", label: "Login history", icon: "clock", tone: "butter" },
 ];
 
+/** The item whose href is the longest match (so Result maker wins over Results). */
+function activeIndex(items: NavItem[], pathname: string): number {
+  let best = -1;
+  items.forEach((n, i) => {
+    if (pathname.startsWith(n.href) && (best < 0 || n.href.length > items[best]!.href.length)) best = i;
+  });
+  return best;
+}
+
 /** Sidebar nav with one pill that stretches between items (lead edge fast, trail edge slow). */
 function RailNav({ items, pathname }: { items: NavItem[]; pathname: string }) {
   const wrap = useRef<HTMLDivElement>(null);
   const prevTop = useRef<number | null>(null);
   const [pill, setPill] = useState<{ top: number; bottom: number; dir: "down" | "up" | "none" } | null>(null);
-  const activeIdx = items.findIndex(n => pathname.startsWith(n.href));
+  const activeIdx = activeIndex(items, pathname);
 
   useLayoutEffect(() => {
     const box = wrap.current;
@@ -103,7 +114,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [darkMode, setDarkMode] = useState(false);
   const [sideStats, setSideStats] = useState<{ present: number; total: number } | null>(null);
   const me = useAdminMe(pathname === "/admin" ? "signed-out" : "signed-in");
-  const nav = me?.role === "owner" ? [...NAV, ...OWNER_NAV] : NAV;
+  // Only the pages this login's role may open (proxy.ts enforces the same rules).
+  const nav = me
+    ? [...NAV, ...OWNER_NAV].filter(n => canOpenPage(me.role, n.href))
+    : NAV.filter(n => n.href !== "/admin/settings" && n.href !== "/admin/qr-codes" && n.href !== "/admin/results/maker");
 
   useEffect(() => {
     const saved = localStorage.getItem("admin_dark_mode") === "true";
@@ -165,7 +179,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   if (pathname === "/admin") return <>{children}</>;
 
-  const activeLabel = nav.find(n => pathname.startsWith(n.href))?.label ?? "Admin";
+  const activeLabel = nav[activeIndex(nav, pathname)]?.label ?? "Admin";
 
   return (
     <MotionConfig reducedMotion="user">
@@ -208,7 +222,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             <span className="kap-navico kap-tone-sage" aria-hidden="true"><Icon name="user" size={14} /></span>
             <div style={{ minWidth: 0 }}>
               <div className="kap-me-name">{me?.name ?? "Admin"}</div>
-              <div className="kap-me-role">{me?.role === "owner" ? "Owner" : "Staff"}</div>
+              <div className="kap-me-role">{me ? ROLE_LABEL[me.role] : ""}</div>
             </div>
           </div>
           <div style={{ display: "flex", gap: 6 }}>

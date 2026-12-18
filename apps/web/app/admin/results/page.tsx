@@ -5,6 +5,9 @@ import { usePolling } from "@/lib/usePolling";
 import { Icon, CountUp, SegPill, TickDial } from "../ui";
 import { PageHead, Tile, Toast, Sheet, Steps, Empty, Search } from "../kit";
 import "./results.css";
+import Link from "next/link";
+import { useAdminMe } from "@/lib/useAdminMe";
+import { canManageResults } from "@/lib/admin-roles";
 
 type Student = { id: string; name: string; enrollmentNo: string; batch: string };
 type TestMeta = { testName: string; testDate: string; count: number };
@@ -113,6 +116,8 @@ function ScoreSpread({ rows, avg }: { rows: TestResultRow[]; avg: number }) {
 }
 
 function AnalyticsView({ test, center, onBack }: { test: TestMeta; center: string; onBack: () => void }) {
+  const me = useAdminMe();
+  const canManage = !!me && canManageResults(me.role);
   const [results, setResults] = useState<TestResultRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterBatch, setFilterBatch] = useState("All");
@@ -208,9 +213,9 @@ function AnalyticsView({ test, center, onBack }: { test: TestMeta; center: strin
       <div className="kit-bar">
         {batches.length > 2 && <SegPill label="Batch" value={filterBatch} onChange={setFilterBatch} options={batches.map(b => ({ value: b, label: b === "All" ? "All batches" : b }))} />}
         <span className="grow" />
-        <button type="button" className={`kap-btn ${editing ? "kap-btn-ink" : "kap-btn-line"}`} onClick={() => setEditing(e => !e)} aria-pressed={editing}>
+        {canManage && <button type="button" className={`kap-btn ${editing ? "kap-btn-ink" : "kap-btn-line"}`} onClick={() => setEditing(e => !e)} aria-pressed={editing}>
           <Icon name={editing ? "check" : "edit"} size={14} /> {editing ? "Done" : "Edit list"}
-        </button>
+        </button>}
       </div>
 
       <div className="kit-grid4">
@@ -293,7 +298,7 @@ function AnalyticsView({ test, center, onBack }: { test: TestMeta; center: strin
                     <td className="num" style={{ fontWeight: 800 }}>{r.total}</td>
                     <td className="num"><span className={`kap-tag ${scoreTag(r.percentage)}`}>{r.percentage.toFixed(1)}%</span></td>
                     <td className="num rs-hide-sm" style={{ color: "var(--admin-text-muted)" }}>{r.percentile !== null ? r.percentile : "–"}</td>
-                    {editing && (
+                    {canManage && editing && (
                       <td className="num">
                         <button type="button" className="kit-iconbtn" onClick={() => handleRemoveStudent(r.id, r.student.name)} disabled={removingId === r.id} aria-label={`Remove ${r.student.name}`} title="Remove from this result">
                           <Icon name="trash" size={15} />
@@ -316,6 +321,14 @@ const CENTERS = ["All", "College Road", "Nashik Road"];
 const STEPS = ["Test", "Add marks", "Columns", "Check"];
 
 function ResultsPageInner() {
+  const me = useAdminMe();
+  // Faculty / counsellor logins only view results; the server refuses uploads too.
+  const canManage = !!me && canManageResults(me.role);
+  // Rank lists made with the result maker (published ones; every role may print them).
+  const [sheets, setSheets] = useState<{ id: string; name: string; testDate: string }[]>([]);
+  useEffect(() => {
+    fetch("/api/admin/results/sheet").then(res => (res.ok ? res.json() : [])).then(setSheets).catch(() => {});
+  }, []);
   const searchParams = useSearchParams();
   const [students, setStudents] = useState<Student[]>([]);
   const [tests, setTests] = useState<TestMeta[]>([]);
@@ -644,8 +657,22 @@ function ResultsPageInner() {
       {deleteSheet}
       {wizard}
 
-      <PageHead crumb="Results" title="Results" sub="Upload test results and see how every class did"
-        actions={<button type="button" className="kap-btn kap-btn-ink" onClick={() => setShowUploadModal(true)}><Icon name="upload" size={14} /> Upload result</button>} />
+      <PageHead crumb="Results" title="Results" sub={canManage ? "Make results from the OMR export, or upload a finished sheet" : "Test results and how every class did"}
+        actions={canManage ? <>
+          <Link href="/admin/results/maker" className="kap-btn kap-btn-ink"><Icon name="trophy" size={14} /> Result maker</Link>
+          <button type="button" className="kap-btn kap-btn-line" onClick={() => setShowUploadModal(true)}><Icon name="upload" size={14} /> Upload result</button>
+        </> : undefined} />
+
+      {sheets.length > 0 && (
+        <div className="kit-bar" style={{ flexWrap: "wrap", gap: 8 }}>
+          <span style={{ fontWeight: 700, color: "var(--admin-text)", fontSize: 14, marginRight: 4 }}>Rank lists</span>
+          {sheets.slice(0, 12).map(t => (
+            <a key={t.id} href={`/admin/results/print/${t.id}`} target="_blank" rel="noreferrer" className="kap-btn kap-btn-line">
+              <Icon name="printer" size={14} /> {t.name} <small style={{ opacity: 0.6 }}>{fmtDate(t.testDate, { day: "numeric", month: "short" })}</small>
+            </a>
+          ))}
+        </div>
+      )}
 
       <div className="kit-grid3">
         <Tile tone="lilac" icon="bars" label="Tests uploaded" value={loading ? "—" : <CountUp value={tests.length} />} sub={center === "All" ? "Both centres" : center} />
@@ -664,7 +691,7 @@ function ResultsPageInner() {
         <div className="kap-card" style={{ padding: 18 }}>{[0, 1, 2, 3].map(i => <div key={i} className="rs-skel" style={{ height: 58, marginBottom: 8 }} />)}</div>
       ) : tests.length === 0 ? (
         <Empty icon="clipboard" title="No tests uploaded yet" sub="Upload your first result and parents will see it in the app."
-          action={<button type="button" className="kap-btn kap-btn-ink" onClick={() => setShowUploadModal(true)}><Icon name="upload" size={14} /> Upload result</button>} />
+          action={canManage ? <button type="button" className="kap-btn kap-btn-ink" onClick={() => setShowUploadModal(true)}><Icon name="upload" size={14} /> Upload result</button> : undefined} />
       ) : shownTests.length === 0 ? (
         <Empty icon="bars" title={`No test matches “${q}”`} />
       ) : (
@@ -689,9 +716,9 @@ function ResultsPageInner() {
                         <span className="rs-row-count"><b>{t.count}</b> students</span>
                         <span className="rs-row-go">Open <Icon name="chevron" size={14} /></span>
                       </button>
-                      <button type="button" className="kit-iconbtn" onClick={() => setDeleteTarget(t)} aria-label={`Delete ${t.testName}`} title="Delete test">
+                      {canManage && <button type="button" className="kit-iconbtn" onClick={() => setDeleteTarget(t)} aria-label={`Delete ${t.testName}`} title="Delete test">
                         <Icon name="trash" size={15} />
-                      </button>
+                      </button>}
                     </div>
                   );
                 })}

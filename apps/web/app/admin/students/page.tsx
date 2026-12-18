@@ -5,6 +5,8 @@ import { usePolling } from "@/lib/usePolling";
 import { useAdminYear } from "@/lib/useAdminYear";
 import { sessionOfRoll } from "@/lib/academic-year";
 import ErpSyncBar from "../ErpSyncBar";
+import { useAdminMe } from "@/lib/useAdminMe";
+import { canEditStudents } from "@/lib/admin-roles";
 import { Icon, CountUp, SegPill } from "../ui";
 import { PageHead, Tile, Toast, Sheet, Search, type Tone } from "../kit";
 import "../batches/batches.css";
@@ -62,6 +64,10 @@ function initials(n: string) { return n.trim().split(/\s+/).slice(0, 2).map(w =>
 const PAGE = 120;
 
 export default function StudentsPage() {
+  const me = useAdminMe();
+  // Faculty / counsellor logins only look; the server refuses their edits too.
+  const canEdit = !!me && canEditStudents(me.role);
+  const canAdmin = !!me && (me.role === "owner" || me.role === "admin");
   const [students, setStudents] = useState<Student[]>([]);
   const [batches, setBatches] = useState<Batch[]>([]);
   const [loading, setLoading] = useState(true);
@@ -242,12 +248,12 @@ export default function StudentsPage() {
       <PageHead crumb="Students" title="Students"
         sub={loading ? "Loading…" : `${displayStudents.length} of ${students.length} students${center !== "All" ? ` · ${center}` : ""}${filterBatch !== "All" ? ` · ${filterBatch}` : ""}${year ? ` · Session ${year}` : ""}`}
         actions={<>
-          <Link href="/admin/students/duplicates" className="kap-btn kap-btn-line"><Icon name="users" size={14} /> Duplicates</Link>
-          <button type="button" className="kap-btn kap-btn-line" onClick={() => setShowImport(true)}><Icon name="upload" size={14} /> Import CSV</button>
-          <button type="button" className="kap-btn kap-btn-ink" onClick={() => setShowModal(true)}><Icon name="user" size={14} /> Add student</button>
+          {canAdmin && <Link href="/admin/students/duplicates" className="kap-btn kap-btn-line"><Icon name="users" size={14} /> Duplicates</Link>}
+          {canEdit && <button type="button" className="kap-btn kap-btn-line" onClick={() => setShowImport(true)}><Icon name="upload" size={14} /> Import CSV</button>}
+          {canEdit && <button type="button" className="kap-btn kap-btn-ink" onClick={() => setShowModal(true)}><Icon name="user" size={14} /> Add student</button>}
         </>} />
 
-      <ErpSyncBar onSynced={pollStudents} />
+      {canEdit && <ErpSyncBar onSynced={pollStudents} />}
 
       <div className="kit-grid4" style={{ marginTop: 14 }}>
         <Tile tone="blue" icon="users" label="Students" value={loading ? "—" : <CountUp value={inYear.length} />} sub={year ? `Session ${year}` : "All sessions"} />
@@ -263,7 +269,7 @@ export default function StudentsPage() {
           {batches.map(b => <option key={b.id} value={b.name}>{b.name}</option>)}
         </select>
         <span className="grow" />
-        {someSelected && (
+        {canAdmin && someSelected && (
           <button type="button" className="kap-btn" style={{ background: "var(--kap-latebg)", color: "var(--kap-late)" }} onClick={() => setShowBulkDelete(true)}>
             <Icon name="trash" size={14} /> Delete {selected.size}
           </button>
@@ -306,8 +312,8 @@ export default function StudentsPage() {
                     <td className="num">
                       <div className="st-actions">
                         <Link href={`/admin/students/${s.id}`} className="kit-iconbtn st-open" aria-label={`Open ${s.name}`} title="Open profile"><Icon name="arrow" size={15} /></Link>
-                        <button type="button" className="kit-iconbtn st-open" onClick={() => openEdit(s)} aria-label={`Edit ${s.name}`} title="Edit details"><Icon name="edit" size={15} /></button>
-                        <button type="button" className="kit-iconbtn" onClick={() => setDeleteStudent(s)} aria-label={`Delete ${s.name}`} title="Delete"><Icon name="trash" size={15} /></button>
+                        {canEdit && <button type="button" className="kit-iconbtn st-open" onClick={() => openEdit(s)} aria-label={`Edit ${s.name}`} title="Edit details"><Icon name="edit" size={15} /></button>}
+                        {canAdmin && <button type="button" className="kit-iconbtn" onClick={() => setDeleteStudent(s)} aria-label={`Delete ${s.name}`} title="Delete"><Icon name="trash" size={15} /></button>}
                       </div>
                     </td>
                   </tr>

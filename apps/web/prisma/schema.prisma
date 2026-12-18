@@ -154,3 +154,45 @@ model AdminUser {
   createdBy      String    @default("")
   lastLoginAt    DateTime?
 }
+
+// Result maker (Results > Result maker). A test is set up from a template
+// (sections + marking), gets an answer key and the OMR / eval software's
+// responses, and is marked here. Publishing copies the marks into
+// TestResult, which the parent app already shows. A key correction after
+// publishing re-marks everyone and updates TestResult again.
+model ResultTemplate {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  sections  Json     // Section[] (lib/result-engine.ts)
+  createdAt DateTime @default(now())
+  createdBy String   @default("")
+}
+
+model ResultTest {
+  id            String           @id @default(cuid())
+  name          String           // shown to parents, e.g. "CRT - 03"
+  testDate      String           // yyyy-mm-dd
+  sections      Json             // Section[], copied from the template
+  answerKey     Json             @default("{}") // question no -> key
+  settings      Json             @default("{}") // TestSettings
+  status        String           @default("draft") // draft | published
+  publishedAt   DateTime?
+  publishedName String?          // name/date last copied into TestResult
+  publishedDate String?
+  publishedIds  String[]         @default([]) // Student ids last copied into TestResult
+  createdAt     DateTime         @default(now())
+  createdBy     String           @default("")
+  updatedAt     DateTime         @updatedAt
+  responses     ResultResponse[]
+}
+
+model ResultResponse {
+  id        String     @id @default(cuid())
+  testId    String
+  test      ResultTest @relation(fields: [testId], references: [id], onDelete: Cascade)
+  rollNo    String
+  name      String     @default("")
+  answers   Json       // string[]: answer as read from the export, index = question no - 1
+
+  @@unique([testId, rollNo])
+}

@@ -2,6 +2,8 @@ import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { auditAdmin } from "@/lib/admin-audit";
+import { roleFromRequest } from "@/lib/admin-session";
+import { canSeeIdCards } from "@/lib/admin-roles";
 
 const WORKING_DAY_THRESHOLD = 0.15;
 
@@ -55,7 +57,8 @@ export async function GET(
       enrollmentNo: student.enrollmentNo,
       batch: student.batch,
       center: student.center,
-      qrCode: student.qrCode,
+      // Faculty / counsellor logins never get the QR value (ID cards are ops only).
+      qrCode: await (async () => { const r = await roleFromRequest(request); return !r || canSeeIdCards(r) ? student.qrCode : ""; })(),
       parent: student.parent,
       details: {
         course: student.course, dob: student.dob, gender: student.gender,

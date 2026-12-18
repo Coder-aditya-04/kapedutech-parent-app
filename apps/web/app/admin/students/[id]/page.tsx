@@ -12,6 +12,8 @@ import { Icon, CountUp, SegPill, TickDial } from "../../ui";
 import { Sheet, Toast } from "../../kit";
 import { StudentForm, type FormState } from "../StudentForm";
 import { drawIdCard, idCardFileName } from "@/lib/id-card";
+import { useAdminMe } from "@/lib/useAdminMe";
+import { canEditStudents, canSeeIdCards } from "@/lib/admin-roles";
 import "./profile.css";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -497,6 +499,9 @@ export default function StudentProfilePage() {
   const params    = useParams();
   const router    = useRouter();
   const studentId = params["id"] as string;
+  const me = useAdminMe();
+  const canEdit = !!me && canEditStudents(me.role);
+  const canCards = !!me && canSeeIdCards(me.role);
 
   const [profile, setProfile] = useState<StudentProfile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -627,9 +632,9 @@ export default function StudentProfilePage() {
           </nav>
         </div>
         <div className="sp-top-acts">
-          <button type="button" className="kap-btn kap-btn-line" onClick={openEdit}><Icon name="edit" size={15} />Edit details</button>
-          <button type="button" className="kap-btn kap-btn-line" onClick={downloadQr}><Icon name="qr" size={15} />QR</button>
-          <button type="button" className="kap-btn kap-btn-line" onClick={downloadCard}><Icon name="user" size={15} />ID card</button>
+          {canEdit && <button type="button" className="kap-btn kap-btn-line" onClick={openEdit}><Icon name="edit" size={15} />Edit details</button>}
+          {canCards && <button type="button" className="kap-btn kap-btn-line" onClick={downloadQr}><Icon name="qr" size={15} />QR</button>}
+          {canCards && <button type="button" className="kap-btn kap-btn-line" onClick={downloadCard}><Icon name="user" size={15} />ID card</button>}
           <button type="button" className="kap-btn kap-btn-ink" onClick={() => window.print()}><Icon name="printer" size={15} />Print report</button>
         </div>
       </div>

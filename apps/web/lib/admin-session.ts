@@ -13,12 +13,13 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { isViewOnly, normaliseRole, type AdminRole } from "@/lib/admin-roles";
 
 export const ADMIN_COOKIE = "kap_admin";
 export const ADMIN_SESSION_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
 export const ENV_OWNER_ID = "owner";
 
-export type AdminRole = "owner" | "staff";
+export type { AdminRole };
 export type AdminSession = { userId: string; role: AdminRole; name: string; username: string; expiresAt: number };
 
 function sessionSecret(): string | null {
@@ -90,7 +91,7 @@ async function loadUser(userId: string): Promise<CachedUser | null> {
       where: { id: userId },
       select: { name: true, username: true, role: true, active: true, sessionVersion: true },
     });
-    if (u) user = { ...u, role: u.role === "owner" ? "owner" : "staff" };
+    if (u) user = { ...u, role: normaliseRole(u.role) };
   } catch (err) {
     console.error("[admin-session] user lookup failed", err);
     return null; // do not cache failures
@@ -143,4 +144,16 @@ export function validUsername(u: string): boolean {
 }
 export function cleanAdminName(raw: unknown): string {
   return typeof raw === "string" ? raw.replace(/\s+/g, " ").trim().slice(0, 40) : "";
+}
+
+/** Role of the signed-in person; null for a server-to-server call (secret header). */
+export async function roleFromRequest(request: NextRequest): Promise<AdminRole | null> {
+  return (await sessionFromRequest(request))?.role ?? null;
+}
+
+/** Hide ID card / QR values from roles that may not see them (faculty, counsellor). */
+export async function hideQrFor<T extends { qrCode?: string }>(request: NextRequest, rows: T[]): Promise<T[]> {
+  const role = await roleFromRequest(request);
+  if (!role || !isViewOnly(role)) return rows;
+  return rows.map(r => ({ ...r, qrCode: "" }));
 }

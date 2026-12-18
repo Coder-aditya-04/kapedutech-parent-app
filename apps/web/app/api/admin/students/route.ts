@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { auditAdmin } from "@/lib/admin-audit";
+import { hideQrFor } from "@/lib/admin-session";
 
 function str(v: unknown): string | undefined { return typeof v === "string" ? v : undefined; }
 
@@ -16,7 +17,7 @@ export async function GET(request: NextRequest) {
       include: { parent: true },
       orderBy: { name: "asc" },
     });
-    return Response.json(students);
+    return Response.json(await hideQrFor(request, students));
   } catch (e) {
     console.error("[admin-students-list]", e);
     return Response.json({ message: "Internal server error" }, { status: 500 });

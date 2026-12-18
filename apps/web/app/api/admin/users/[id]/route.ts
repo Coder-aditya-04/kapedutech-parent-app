@@ -4,6 +4,7 @@ import { requireAdmin } from "@/lib/auth";
 import { cleanAdminName, forgetCachedAdminUser, requireOwner } from "@/lib/admin-session";
 import { hashPassword, MIN_PASSWORD_LENGTH } from "@/lib/admin-password";
 import { auditAdmin } from "@/lib/admin-audit";
+import { parseRole } from "@/lib/admin-roles";
 
 // PATCH { name?, role?, active?, password? }. Owner only.
 // Disabling, resetting the password or changing the role signs that person
@@ -29,7 +30,11 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     if (name !== user.name) { data["name"] = name; changes.push("name"); }
   }
   if (body["role"] !== undefined) {
-    const role = body["role"] === "owner" ? "owner" : "staff";
+    const role = parseRole(body["role"]);
+    if (!role) return NextResponse.json({ message: "Pick a role." }, { status: 400 });
+    if (role !== "owner" && user.id === owner.userId) {
+      return NextResponse.json({ message: "You cannot remove your own owner access." }, { status: 400 });
+    }
     if (role !== user.role) { data["role"] = role; changes.push(`role → ${role}`); signOut = true; }
   }
   if (body["active"] !== undefined) {

@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { useAdminMe } from "@/lib/useAdminMe";
+import { ADMIN_ROLES, ROLE_HINT, ROLE_LABEL, normaliseRole } from "@/lib/admin-roles";
 import { Icon, CountUp } from "../ui";
 import { PageHead, Tile, Toast, Sheet } from "../kit";
 import "../batches/batches.css";
@@ -10,7 +11,7 @@ import "../pages.css";
 // Owner-only page (proxy.ts + the API both check): one login per person.
 
 type User = {
-  id: string; username: string; name: string; role: "owner" | "staff"; active: boolean;
+  id: string; username: string; name: string; role: string; active: boolean;
   createdAt: string; createdBy: string; lastLoginAt: string | null;
 };
 
@@ -25,7 +26,7 @@ export default function UsersPage() {
   const [ready, setReady] = useState(true);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null);
-  const [form, setForm] = useState({ name: "", username: "", role: "staff", password: "" });
+  const [form, setForm] = useState({ name: "", username: "", role: "faculty", password: "" });
   const [saving, setSaving] = useState(false);
   const [resetFor, setResetFor] = useState<User | null>(null);
   const [newPw, setNewPw] = useState("");
@@ -51,7 +52,7 @@ export default function UsersPage() {
     const res = await fetch("/api/admin/users", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
     const d = (await res.json().catch(() => ({}))) as { message?: string };
     setSaving(false);
-    if (res.ok) { say(`Login for ${form.name} added`, true); setForm({ name: "", username: "", role: "staff", password: "" }); void load(); }
+    if (res.ok) { say(`Login for ${form.name} added`, true); setForm({ name: "", username: "", role: "faculty", password: "" }); void load(); }
     else say(d.message ?? "Could not add the login", false);
   }
 
@@ -91,9 +92,9 @@ export default function UsersPage() {
           <label className="kit-field"><span>Username</span><input className="kit-input" value={form.username} onChange={e => setForm(f => ({ ...f, username: e.target.value.toLowerCase() }))} placeholder="priya.cr" required maxLength={30} autoCapitalize="none" /></label>
           <label className="kit-field"><span>Role</span>
             <select className="kit-input" value={form.role} onChange={e => setForm(f => ({ ...f, role: e.target.value }))}>
-              <option value="staff">Staff</option>
-              <option value="owner">Owner (full access)</option>
+              {ADMIN_ROLES.map(r => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
             </select>
+            <small style={{ color: "var(--admin-text-faint)", fontSize: 11 }}>{ROLE_HINT[normaliseRole(form.role)]}</small>
           </label>
           <label className="kit-field"><span>Password (min 8)</span><input className="kit-input" type="text" value={form.password} onChange={e => setForm(f => ({ ...f, password: e.target.value }))} required minLength={8} autoComplete="new-password" /></label>
           <button type="submit" className="kap-btn kap-btn-ink" disabled={saving || !ready}><Icon name="user" size={14} /> {saving ? "Adding…" : "Add login"}</button>
@@ -113,9 +114,9 @@ export default function UsersPage() {
                   </div>
                 </td>
                 <td>
-                  <select className="kit-input us-role" value={u.role} disabled={u.id === me?.id} aria-label={`Role of ${u.name}`}
-                    onChange={e => void patch(u, { role: e.target.value }, `${u.name} is now ${e.target.value}`)}>
-                    <option value="staff">Staff</option><option value="owner">Owner</option>
+                  <select className="kit-input us-role" value={normaliseRole(u.role)} disabled={u.id === me?.id} aria-label={`Role of ${u.name}`} title={ROLE_HINT[normaliseRole(u.role)]}
+                    onChange={e => void patch(u, { role: e.target.value }, `${u.name} is now ${ROLE_LABEL[normaliseRole(e.target.value)]}`)}>
+                    {ADMIN_ROLES.map(r => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
                   </select>
                 </td>
                 <td className="pg-muted">{when(u.lastLoginAt)}</td>
