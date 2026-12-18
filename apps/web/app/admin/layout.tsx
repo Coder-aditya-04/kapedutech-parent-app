@@ -113,7 +113,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
   const [sideStats, setSideStats] = useState<{ present: number; total: number } | null>(null);
-  const me = useAdminMe();
+  const me = useAdminMe(pathname === "/admin" ? "signed-out" : "signed-in");
   // Only the pages this login's role may open (proxy.ts enforces the same rules).
   const nav = me
     ? [...NAV, ...OWNER_NAV].filter(n => canOpenPage(me.role, n.href))
