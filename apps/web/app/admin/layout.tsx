@@ -102,7 +102,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
   const [sideStats, setSideStats] = useState<{ present: number; total: number } | null>(null);
-  const me = useAdminMe();
+  const me = useAdminMe(pathname === "/admin" ? "signed-out" : "signed-in");
   const nav = me?.role === "owner" ? [...NAV, ...OWNER_NAV] : NAV;
 
   useEffect(() => {
