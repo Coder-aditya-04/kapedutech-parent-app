@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { resetAdminMe } from "@/lib/useAdminMe";
 import Image from "next/image";
 import "./admin-theme.css";
 
@@ -29,6 +30,7 @@ export default function AdminLoginPage() {
       });
       if (res.ok) {
         localStorage.setItem("admin_auth", "true");
+        resetAdminMe();
         router.push("/admin/dashboard");
         return;
       }
